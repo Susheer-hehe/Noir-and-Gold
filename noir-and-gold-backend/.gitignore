@@ -12,6 +12,8 @@
 # Logs
 *.log
 npm-debug.log*
+server-out.txt
+server-err.txt
 
 # OS
 .DS_Store
