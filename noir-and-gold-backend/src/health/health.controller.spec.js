@@ -2,7 +2,7 @@
 /**
  * Health Controller Unit Test — Phase 1
  */
-const { HealthController } = require('../src/health/health.controller');
+const { HealthController } = require('./health.controller');
 
 describe('HealthController', () => {
   let controller;

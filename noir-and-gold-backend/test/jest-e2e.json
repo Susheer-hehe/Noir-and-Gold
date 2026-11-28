@@ -3,5 +3,5 @@
   "testRegex": ".e2e-spec\\.js$",
   "transform": { "^.+\\.js$": "babel-jest" },
   "testEnvironment": "node",
-  "roots": ["<rootDir>/test/"]
+  "roots": ["<rootDir>"]
 }
