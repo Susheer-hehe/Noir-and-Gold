@@ -40,7 +40,7 @@ class AuthService {
       fullName: registerDto.fullName,
       email: registerDto.email,
       passwordHash,
-      role: ROLES.GUEST,
+      role: ROLES.MEMBER,
       dietaryPreference: registerDto.dietaryPreference,
       seatingPreference: registerDto.seatingPreference,
     });

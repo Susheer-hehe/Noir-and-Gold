@@ -5,8 +5,9 @@
  */
 
 const ROLES = Object.freeze({
-  GUEST: 'guest',
-  ADMIN: 'admin',
+  GUEST:  'guest',   // walk-in / unregistered (kept for guest bookings, not user accounts)
+  MEMBER: 'member',  // registered restaurant member
+  ADMIN:  'admin',
 });
 
 const RESERVATION_STATUS = Object.freeze({

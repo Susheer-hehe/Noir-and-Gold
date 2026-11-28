@@ -26,8 +26,9 @@ async function bootstrap() {
 
   // ── CORS ──────────────────────────────────────────────────────────────────
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+  const isProd = process.env.NODE_ENV === 'production';
   app.enableCors({
-    origin:      [frontendUrl, 'http://localhost:3000'],
+    origin:      isProd ? [frontendUrl, 'http://localhost:3000'] : true,
     methods:     ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     credentials: true,
   });

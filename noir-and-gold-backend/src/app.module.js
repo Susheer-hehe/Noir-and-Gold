@@ -1,51 +1,47 @@
 'use strict';
 /**
- * Root Application Module — Phase 1
+ * Root Application Module — Member 1 scope only.
  *
- * Only ConfigModule and HealthModule are active.
- * Feature modules will be imported as each Phase completes.
+ * Active modules:
+ *   HealthModule        — GET /api/health
+ *   StoreModule         — global InMemoryStoreService (shared data layer)
+ *   AuthModule          — POST /api/auth/register, POST /api/auth/login, GET /api/auth/me
+ *   UsersModule         — GET/PATCH/DELETE /api/users/profile, GET /api/users/bookings
+ *   FavouritesModule    — GET/POST/PATCH/DELETE /api/menu/favourites
+ *   ReviewsModule       — POST/GET /api/reviews
+ *
+ * Member 2 & 3 modules (tables, reservations, menu, promotions,
+ * staff, private-events, payments, notifications) are NOT imported here.
+ * They will be integrated by those team members in their own branches.
  */
+require('reflect-metadata');
+
 const { Module }       = require('@nestjs/common');
 const { ConfigModule } = require('@nestjs/config');
 const configuration    = require('./config/configuration');
 
-const { HealthModule }        = require('./health/health.module');
-const { AuthModule }          = require('./auth/auth.module');
-const { UsersModule }         = require('./users/users.module');
-const { TablesModule }        = require('./tables/tables.module');
-const { ReservationsModule }  = require('./reservations/reservations.module');
-const { MenuModule }          = require('./menu/menu.module');
-const { FavouritesModule }    = require('./favourites/favourites.module');
-const { ReviewsModule }       = require('./reviews/reviews.module');
-const { PrivateEventsModule } = require('./private-events/private-events.module');
-const { StaffModule }         = require('./staff/staff.module');
-const { PromotionsModule }    = require('./promotions/promotions.module');
-const { PaymentsModule }      = require('./payments/payments.module');
-const { NotificationsModule } = require('./notifications/notifications.module');
+const { HealthModule }     = require('./health/health.module');
+const { StoreModule }      = require('./store/store.module');
+const { AuthModule }       = require('./auth/auth.module');
+const { UsersModule }      = require('./users/users.module');
+const { FavouritesModule } = require('./favourites/favourites.module');
+const { ReviewsModule }    = require('./reviews/reviews.module');
 
 class AppModule {}
 
 Module({
   imports: [
     ConfigModule.forRoot({
-      isGlobal:   true,
-      load:       [configuration],
+      isGlobal:    true,
+      load:        [configuration],
       envFilePath: '.env',
     }),
+    StoreModule,
     HealthModule,
-    // ── Phase 2+ modules (stubs active, full implementation pending) ────────
     AuthModule,
     UsersModule,
-    TablesModule,
-    ReservationsModule,
-    MenuModule,
     FavouritesModule,
     ReviewsModule,
-    PrivateEventsModule,
-    StaffModule,
-    PromotionsModule,
-    PaymentsModule,
-    NotificationsModule,
   ],
 })(AppModule);
 

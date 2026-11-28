@@ -1,7 +1,15 @@
 'use strict';
-// REVIEWS MODULE — Stub (Phase 3 implementation pending)
 const { Module } = require('@nestjs/common');
+const { ReviewsController } = require('./reviews.controller');
+const { ReviewsService }    = require('./reviews.service');
+const { StoreModule }       = require('../store/store.module');
 
 class ReviewsModule {}
-Module({ imports: [], controllers: [], providers: [] })(ReviewsModule);
+
+Module({
+  imports:     [StoreModule],
+  controllers: [ReviewsController],
+  providers:   [ReviewsService],
+})(ReviewsModule);
+
 module.exports = { ReviewsModule };

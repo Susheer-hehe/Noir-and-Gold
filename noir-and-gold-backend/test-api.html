@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🖤 NOIR & GOLD — API Tester</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0a0a0a;
+      color: #e8d5a3;
+      font-family: 'Segoe UI', sans-serif;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1a1a1a, #2a2010);
+      border-bottom: 1px solid #c9a84c;
+      padding: 20px 30px;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      color: #c9a84c;
+      letter-spacing: 3px;
+    }
+
+    header p {
+      color: #888;
+      font-size: 0.85rem;
+      margin-top: 3px;
+    }
+
+    .token-bar {
+      background: #111;
+      border-bottom: 1px solid #333;
+      padding: 10px 30px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .token-bar label {
+      color: #c9a84c;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    .token-bar input {
+      flex: 1;
+      min-width: 200px;
+      background: #1a1a1a;
+      border: 1px solid #444;
+      color: #e8d5a3;
+      padding: 6px 10px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+    }
+
+    .token-status {
+      font-size: 0.75rem;
+    }
+
+    .token-status.ok {
+      color: #4caf50;
+    }
+
+    .token-status.no {
+      color: #f44336;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      min-height: calc(100vh - 110px);
+    }
+
+    /* Sidebar */
+    aside {
+      background: #111;
+      border-right: 1px solid #222;
+      padding: 15px 0;
+      overflow-y: auto;
+    }
+
+    .section-label {
+      font-size: 0.65rem;
+      letter-spacing: 2px;
+      color: #666;
+      padding: 12px 18px 5px;
+      text-transform: uppercase;
+    }
+
+    .route-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      background: none;
+      border: none;
+      color: #bbb;
+      padding: 9px 18px;
+      cursor: pointer;
+      text-align: left;
+      font-size: 0.82rem;
+      border-left: 3px solid transparent;
+      transition: all 0.15s;
+    }
+
+    .route-btn:hover {
+      background: #1a1a1a;
+      color: #e8d5a3;
+    }
+
+    .route-btn.active {
+      background: #1a1a1a;
+      color: #c9a84c;
+      border-left-color: #c9a84c;
+    }
+
+    .method {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 3px;
+      min-width: 42px;
+      text-align: center;
+    }
+
+    .GET {
+      background: #1a3a1a;
+      color: #4caf50;
+    }
+
+    .POST {
+      background: #1a2a3a;
+      color: #2196f3;
+    }
+
+    .PATCH {
+      background: #2a1a3a;
+      color: #9c27b0;
+    }
+
+    .DELETE {
+      background: #3a1a1a;
+      color: #f44336;
+    }
+
+    /* Main panel */
+    main {
+      padding: 25px;
+      overflow-y: auto;
+    }
+
+    .card {
+      background: #111;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      overflow: hidden;
+      max-width: 820px;
+    }
+
+    .card-header {
+      background: #1a1a1a;
+      border-bottom: 1px solid #2a2a2a;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .card-header h2 {
+      font-size: 1rem;
+      color: #e8d5a3;
+    }
+
+    .card-header p {
+      font-size: 0.78rem;
+      color: #666;
+      margin-top: 2px;
+    }
+
+    .url-display {
+      font-size: 0.75rem;
+      color: #888;
+      background: #0d0d0d;
+      border: 1px solid #222;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-family: monospace;
+      margin-left: auto;
+    }
+
+    .card-body {
+      padding: 20px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.75rem;
+      color: #888;
+      margin-bottom: 5px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .field input,
+    .field textarea,
+    .field select {
+      width: 100%;
+      background: #0d0d0d;
+      border: 1px solid #333;
+      border-radius: 4px;
+      color: #e8d5a3;
+      padding: 9px 12px;
+      font-size: 0.85rem;
+    }
+
+    .field textarea {
+      height: 120px;
+      resize: vertical;
+      font-family: monospace;
+    }
+
+    .field input:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: #c9a84c;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .btn-send {
+      background: linear-gradient(135deg, #c9a84c, #a0792e);
+      color: #000;
+      border: none;
+      padding: 10px 24px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 1px;
+      transition: opacity 0.2s;
+    }
+
+    .btn-send:hover {
+      opacity: 0.85;
+    }
+
+    .btn-send:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .auth-note {
+      font-size: 0.72rem;
+      color: #555;
+      margin-left: 12px;
+      vertical-align: middle;
+    }
+
+    .auth-note.required {
+      color: #c9a84c;
+    }
+
+    /* Response */
+    .response-box {
+      margin-top: 18px;
+      background: #0a0a0a;
+      border: 1px solid #222;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .response-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      background: #111;
+      border-bottom: 1px solid #1a1a1a;
+      font-size: 0.75rem;
+    }
+
+    .status-badge {
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-weight: 700;
+      font-size: 0.72rem;
+    }
+
+    .s2xx {
+      background: #1a3a1a;
+      color: #4caf50;
+    }
+
+    .s4xx {
+      background: #3a1a1a;
+      color: #f44336;
+    }
+
+    .s5xx {
+      background: #3a1a1a;
+      color: #ff5722;
+    }
+
+    .response-time {
+      color: #555;
+      margin-left: auto;
+    }
+
+    .response-body {
+      padding: 14px;
+      font-family: monospace;
+      font-size: 0.78rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 320px;
+      overflow-y: auto;
+      color: #c8e6c9;
+      line-height: 1.6;
+    }
+
+    .response-body.error {
+      color: #ef9a9a;
+    }
+
+    .hint {
+      background: #0d1a0d;
+      border: 1px solid #1a3a1a;
+      border-radius: 4px;
+      padding: 10px 14px;
+      font-size: 0.75rem;
+      color: #666;
+      margin-top: 10px;
+      line-height: 1.6;
+    }
+
+    .hint strong {
+      color: #c9a84c;
+    }
+
+    .welcome {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 50vh;
+      flex-direction: column;
+      gap: 12px;
+      color: #333;
+      text-align: center;
+    }
+
+    .welcome h2 {
+      color: #c9a84c;
+      font-size: 1.1rem;
+      letter-spacing: 2px;
+    }
+
+    .welcome p {
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div>
+      <h1>🖤 NOIR & GOLD — API TESTER</h1>
+      <p>Member 1 Backend · localhost:3000</p>
+    </div>
+  </header>
+
+  <div class="token-bar">
+    <label>🔑 JWT TOKEN (paste here after login):</label>
+    <input type="text" id="globalToken" placeholder="Paste your accessToken here after logging in..." />
+    <span class="token-status" id="tokenStatus">⬤ No token</span>
+  </div>
+
+  <div class="layout">
+
+    <!-- Sidebar -->
+    <aside>
+      <div class="section-label">System</div>
+      <button class="route-btn" onclick="show('health')">
+        <span class="method GET">GET</span> Health Check
+      </button>
+
+      <div class="section-label">Auth</div>
+      <button class="route-btn" onclick="show('register')">
+        <span class="method POST">POST</span> Register
+      </button>
+      <button class="route-btn" onclick="show('login')">
+        <span class="method POST">POST</span> Login
+      </button>
+      <button class="route-btn" onclick="show('me')">
+        <span class="method GET">GET</span> Get Me
+      </button>
+      <button class="route-btn" onclick="show('changepass')">
+        <span class="method POST">POST</span> Change Password
+      </button>
+
+      <div class="section-label">Profile</div>
+      <button class="route-btn" onclick="show('getprofile')">
+        <span class="method GET">GET</span> My Profile
+      </button>
+      <button class="route-btn" onclick="show('updateprofile')">
+        <span class="method PATCH">PATCH</span> Update Profile
+      </button>
+      <button class="route-btn" onclick="show('bookings')">
+        <span class="method GET">GET</span> My Bookings
+      </button>
+      <button class="route-btn" onclick="show('deleteprofile')">
+        <span class="method DELETE">DELETE</span> Delete Account
+      </button>
+
+      <div class="section-label">Favourites</div>
+      <button class="route-btn" onclick="show('getfav')">
+        <span class="method GET">GET</span> My Favourites
+      </button>
+      <button class="route-btn" onclick="show('addfav')">
+        <span class="method POST">POST</span> Add Favourite
+      </button>
+      <button class="route-btn" onclick="show('updatefav')">
+        <span class="method PATCH">PATCH</span> Update Note
+      </button>
+      <button class="route-btn" onclick="show('deletefav')">
+        <span class="method DELETE">DELETE</span> Remove Favourite
+      </button>
+
+      <div class="section-label">Reviews</div>
+      <button class="route-btn" onclick="show('getreviews')">
+        <span class="method GET">GET</span> Get Reviews
+      </button>
+      <button class="route-btn" onclick="show('postreview')">
+        <span class="method POST">POST</span> Post Review
+      </button>
+
+      <div class="section-label">Admin</div>
+      <button class="route-btn" onclick="show('allusers')">
+        <span class="method GET">GET</span> All Users
+      </button>
+    </aside>
+
+    <!-- Main -->
+    <main id="main">
+      <div class="welcome">
+        <h2>SELECT AN ENDPOINT</h2>
+        <p>Choose a route from the left to start testing.</p>
+        <p style="color:#444; font-size:0.75rem; margin-top:8px;">Make sure the server is running: <code
+            style="color:#c9a84c">node src/main.js</code></p>
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    const BASE = 'http://localhost:3000/api';
+
+    // Update token status indicator
+    document.getElementById('globalToken').addEventListener('input', function () {
+      const st = document.getElementById('tokenStatus');
+      if (this.value.trim().length > 20) {
+        st.textContent = '⬤ Token set ✓';
+        st.className = 'token-status ok';
+      } else {
+        st.textContent = '⬤ No token';
+        st.className = 'token-status no';
+      }
+    });
+
+    function getToken() {
+      return document.getElementById('globalToken').value.trim();
+    }
+
+    function setToken(t) {
+      document.getElementById('globalToken').value = t;
+      document.getElementById('globalToken').dispatchEvent(new Event('input'));
+    }
+
+    // ── Send request helper ──────────────────────────────────────────────────────
+    async function sendReq(method, path, body, useToken) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (useToken) headers['Authorization'] = 'Bearer ' + getToken();
+
+      const opts = { method, headers };
+      if (body) opts.body = JSON.stringify(body);
+
+      const t0 = Date.now();
+      try {
+        const res = await fetch(BASE + path, opts);
+        const ms = Date.now() - t0;
+        let data;
+        try { data = await res.json(); } catch { data = { raw: await res.text() }; }
+
+        // Auto-capture token on login/register
+        if (data?.data?.accessToken) setToken(data.data.accessToken);
+
+        renderResponse(res.status, ms, data);
+      } catch (e) {
+        renderResponse(0, 0, { error: 'Cannot connect. Is the server running? Run: node src/main.js' });
+      }
+    }
+
+    function renderResponse(status, ms, data) {
+      const cls = status >= 500 ? 's5xx' : status >= 400 ? 's4xx' : 's2xx';
+      const label = status === 0 ? 'ERR' : status;
+      const box = document.getElementById('responseBox');
+      if (!box) return;
+      box.innerHTML = `
+    <div class="response-header">
+      <span class="status-badge ${cls}">STATUS ${label}</span>
+      <span style="color:#666">Response</span>
+      ${ms ? `<span class="response-time">${ms}ms</span>` : ''}
+    </div>
+    <div class="response-body ${status >= 400 || status === 0 ? 'error' : ''}">${JSON.stringify(data, null, 2)}</div>
+  `;
+    }
+
+    // ── Page builder ─────────────────────────────────────────────────────────────
+    function card(title, desc, url, method, authRequired, fields, onSend, hint) {
+      const authNote = authRequired
+        ? `<span class="auth-note required">🔑 Requires token</span>`
+        : `<span class="auth-note">🌐 Public</span>`;
+
+      const mCls = method;
+      return `
+  <div class="card">
+    <div class="card-header">
+      <span class="method ${mCls}">${method}</span>
+      <div>
+        <h2>${title}</h2>
+        <p>${desc}</p>
+      </div>
+      <div class="url-display">${url}</div>
+    </div>
+    <div class="card-body">
+      ${fields}
+      <div style="margin-top:16px; display:flex; align-items:center; gap:10px;">
+        <button class="btn-send" onclick="${onSend}">▶ SEND REQUEST</button>
+        ${authNote}
+      </div>
+      ${hint ? `<div class="hint">${hint}</div>` : ''}
+      <div id="responseBox" class="response-box" style="display:none;"></div>
+    </div>
+  </div>`;
+    }
+
+    function field(id, label, type, placeholder, value = '') {
+      return `<div class="field">
+    <label>${label}</label>
+    <input type="${type}" id="${id}" placeholder="${placeholder}" value="${value}" />
+  </div>`;
+    }
+
+    function textarea(id, label, value) {
+      return `<div class="field">
+    <label>${label}</label>
+    <textarea id="${id}">${value}</textarea>
+  </div>`;
+    }
+
+    // ── Show panel after first response ─────────────────────────────────────────
+    function afterSend() {
+      const box = document.getElementById('responseBox');
+      if (box) box.style.display = 'block';
+    }
+
+    // ── Screens ──────────────────────────────────────────────────────────────────
+    const screens = {
+
+      health: () => card(
+        'Health Check', 'Check the server is running', '/api/health', 'GET', false, '',
+        `sendReq('GET','/health',null,false).then(afterSend)`,
+        '<strong>Tip:</strong> If this fails, start the server first with <code>node src/main.js</code>'
+      ),
+
+      register: () => card(
+        'Register', 'Create a new member account', '/api/auth/register', 'POST', false,
+        `<div class="row">
+      ${field('reg_name', 'Full Name', 'text', 'e.g. Ali Hassan')}
+      ${field('reg_email', 'Email', 'email', 'ali@example.com')}
+     </div>
+     <div class="row">
+      ${field('reg_pass', 'Password (min 8 chars)', 'password', 'mypassword123')}
+      ${field('reg_diet', 'Dietary Preference (optional)', 'text', 'halal / vegan / vegetarian')}
+     </div>
+     ${field('reg_seat', 'Seating Preference (optional)', 'text', 'window / corner / booth')}`,
+        `sendReq('POST','/auth/register',{
+      fullName: v('reg_name'), email: v('reg_email'),
+      password: v('reg_pass'), dietaryPreference: v('reg_diet')||undefined,
+      seatingPreference: v('reg_seat')||undefined
+    },false).then(afterSend)`,
+        '<strong>✨ Auto-login:</strong> After register, the token is automatically saved to the token bar above!'
+      ),
+
+      login: () => card(
+        'Login', 'Login and get your JWT token', '/api/auth/login', 'POST', false,
+        `${field('log_email', 'Email', 'email', 'saim@noirandgold.com', 'saim@noirandgold.com')}
+     ${field('log_pass', 'Password', 'password', 'member123!', 'member123!')}
+     <div class="hint">
+       <strong>Pre-seeded accounts:</strong><br>
+       Member → saim@noirandgold.com / member123!<br>
+       Admin &nbsp;→ admin@noirandgold.com / admin123!
+     </div>`,
+        `sendReq('POST','/auth/login',{email:v('log_email'),password:v('log_pass')},false).then(afterSend)`,
+        '<strong>✨ Auto-login:</strong> Token is automatically copied to the token bar after a successful login!'
+      ),
+
+      me: () => card(
+        'Get Me', 'Get the currently logged-in user', '/api/auth/me', 'GET', true, '',
+        `sendReq('GET','/auth/me',null,true).then(afterSend)`,
+        '<strong>Tip:</strong> Login first to get a token, then click Send.'
+      ),
+
+      changepass: () => card(
+        'Change Password', 'Change your password', '/api/auth/change-password', 'POST', true,
+        `${field('cp_cur', 'Current Password', 'password', 'member123!')}
+     ${field('cp_new', 'New Password', 'password', 'newpassword456')}`,
+        `sendReq('POST','/auth/change-password',{currentPassword:v('cp_cur'),newPassword:v('cp_new')},true).then(afterSend)`,
+        null
+      ),
+
+      getprofile: () => card(
+        'My Profile', 'View your member profile', '/api/users/profile', 'GET', true, '',
+        `sendReq('GET','/users/profile',null,true).then(afterSend)`,
+        null
+      ),
+
+      updateprofile: () => card(
+        'Update Profile', 'Update dietary & seating preferences', '/api/users/profile', 'PATCH', true,
+        `${field('up_name', 'Full Name (optional)', 'text', '')}
+     <div class="row">
+      ${field('up_diet', 'Dietary Preference', 'text', 'halal / vegan / vegetarian / gluten-free')}
+      ${field('up_seat', 'Seating Preference', 'text', 'window / corner / booth / bar')}
+     </div>`,
+        `sendReq('PATCH','/users/profile',{
+      fullName:v('up_name')||undefined,
+      dietaryPreference:v('up_diet')||undefined,
+      seatingPreference:v('up_seat')||undefined
+    },true).then(afterSend)`,
+        null
+      ),
+
+      bookings: () => card(
+        'My Bookings', 'View all your reservations and orders', '/api/users/bookings', 'GET', true, '',
+        `sendReq('GET','/users/bookings',null,true).then(afterSend)`,
+        '<strong>Note:</strong> Will be populated once Member 2 adds reservation data.'
+      ),
+
+      deleteprofile: () => card(
+        'Delete Account', 'Permanently delete your account', '/api/users/profile', 'DELETE', true,
+        `<div class="hint" style="border-color:#3a1a1a; background:#1a0a0a; color:#ef9a9a;">
+      ⚠️ <strong>Warning:</strong> This permanently deletes your account. Use a test account!
+    </div>`,
+        `sendReq('DELETE','/users/profile',null,true).then(afterSend)`,
+        null
+      ),
+
+      getfav: () => card(
+        'My Favourites', 'List all your saved dishes', '/api/menu/favourites', 'GET', true, '',
+        `sendReq('GET','/menu/favourites',null,true).then(afterSend)`,
+        null
+      ),
+
+      addfav: () => card(
+        'Add Favourite', 'Save a dish to your favourites', '/api/menu/favourites', 'POST', true,
+        `<div class="field">
+      <label>Menu Item ID</label>
+      <select id="fav_id" style="width:100%;background:#0d0d0d;border:1px solid #333;border-radius:4px;color:#e8d5a3;padding:9px 12px;font-size:0.85rem;">
+        <option value="menu-starter-1">menu-starter-1 — Black Truffle Arancini ($28)</option>
+        <option value="menu-starter-2">menu-starter-2 — Seared Scallop Trilogy ($36)</option>
+        <option value="menu-starter-3">menu-starter-3 — Smoked Duck Pâté ($24)</option>
+        <option value="menu-main-1">menu-main-1 — Wagyu Beef Tenderloin ($95)</option>
+        <option value="menu-main-2">menu-main-2 — Lobster Thermidor ($85)</option>
+        <option value="menu-main-3">menu-main-3 — Herb-Crusted Rack of Lamb ($78)</option>
+        <option value="menu-dessert-1">menu-dessert-1 — Valrhona Chocolate Délice ($22)</option>
+        <option value="menu-dessert-2">menu-dessert-2 — Crème Brûlée Classique ($18)</option>
+        <option value="menu-bev-1">menu-bev-1 — Noir Negroni ($18)</option>
+        <option value="menu-bev-4">menu-bev-4 — Velvet Rose Mocktail ($12)</option>
+      </select>
+     </div>
+     ${field('fav_note', 'Personal Note (optional)', 'text', 'e.g. Best dish in the house!')}`,
+        `sendReq('POST','/menu/favourites',{menuItemId:document.getElementById('fav_id').value,note:v('fav_note')||undefined},true).then(afterSend)`,
+        null
+      ),
+
+      updatefav: () => card(
+        'Update Note', 'Update your note on a saved dish', '/api/menu/favourites/:itemId', 'PATCH', true,
+        `${field('ufav_id', 'Menu Item ID', 'text', 'menu-starter-1', 'menu-starter-1')}
+     ${field('ufav_note', 'New Note', 'text', 'Updated note...')}`,
+        `sendReq('PATCH','/menu/favourites/'+v('ufav_id'),{note:v('ufav_note')},true).then(afterSend)`,
+        null
+      ),
+
+      deletefav: () => card(
+        'Remove Favourite', 'Remove a dish from your favourites', '/api/menu/favourites/:itemId', 'DELETE', true,
+        `${field('dfav_id', 'Menu Item ID', 'text', 'menu-starter-1', 'menu-starter-1')}`,
+        `sendReq('DELETE','/menu/favourites/'+v('dfav_id'),null,true).then(afterSend)`,
+        null
+      ),
+
+      getreviews: () => card(
+        'Get Reviews', 'View all approved reviews (public)', '/api/reviews', 'GET', false, '',
+        `sendReq('GET','/reviews',null,false).then(afterSend)`,
+        '<strong>Note:</strong> Only reviews approved by admin appear here. Post a review first, then approve it via admin.'
+      ),
+
+      allusers: () => card(
+        'All Users (Admin Only)', 'List all active users in the store', '/api/users', 'GET', true, '',
+        `sendReq('GET','/users',null,true).then(afterSend)`,
+        '<strong>Admin only:</strong> First go to <strong>Login</strong>, enter <code>admin@noirandgold.com</code> / <code>admin123!</code>, click Send, then come back here and click Send.'
+      ),
+
+      postreview: () => card(
+        'Post Review', 'Leave a review (member or guest)', '/api/reviews', 'POST', false,
+        `${field('rv_ref', 'Booking Reference', 'text', 'e.g. NG-4821 (must exist in reservations)')}
+     <div class="row">
+      ${field('rv_name', 'Guest Name (guests only — leave blank if logged in)', 'text', 'e.g. Ali Hassan')}
+      ${field('rv_email', 'Guest Email (guests only)', 'email', 'ali@example.com')}
+     </div>
+     <div class="row">
+      <div class="field">
+        <label>Rating (1–5)</label>
+        <select id="rv_rating" style="width:100%;background:#0d0d0d;border:1px solid #333;border-radius:4px;color:#e8d5a3;padding:9px 12px;font-size:0.85rem;">
+          <option value="5">⭐⭐⭐⭐⭐ 5 — Excellent</option>
+          <option value="4">⭐⭐⭐⭐ 4 — Great</option>
+          <option value="3">⭐⭐⭐ 3 — Good</option>
+          <option value="2">⭐⭐ 2 — Fair</option>
+          <option value="1">⭐ 1 — Poor</option>
+        </select>
+      </div>
+      ${field('rv_title', 'Review Title', 'text', 'e.g. Incredible dining experience')}
+     </div>
+     ${field('rv_body', 'Review Body', 'text', 'e.g. The truffle arancini was out of this world...')}`,
+        `sendReq('POST','/reviews',{
+      bookingRef:v('rv_ref'),
+      rating:parseInt(document.getElementById('rv_rating').value),
+      title:v('rv_title')||undefined,
+      body:v('rv_body')||undefined,
+      guestName:v('rv_name')||undefined,
+      guestEmail:v('rv_email')||undefined
+    },!!getToken()).then(afterSend)`,
+        '<strong>Tip:</strong> If you have a token set above, it auto-uses member identity. Without token, fill in Guest Name + Email.'
+      ),
+    };
+
+    function v(id) {
+      const el = document.getElementById(id);
+      return el ? el.value.trim() : '';
+    }
+
+    function show(name) {
+      // Update active button
+      document.querySelectorAll('.route-btn').forEach(b => b.classList.remove('active'));
+      event.currentTarget.classList.add('active');
+
+      const main = document.getElementById('main');
+      main.innerHTML = screens[name] ? screens[name]() : '<p>Not found</p>';
+    }
+  </script>
+</body>
+
+</html>
