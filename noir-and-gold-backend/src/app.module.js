@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Root Application Module — Member 1 scope only.
+ * Root Application Module.
  *
  * Active modules:
  *   HealthModule        — GET /api/health
@@ -9,10 +9,8 @@
  *   UsersModule         — GET/PATCH/DELETE /api/users/profile, GET /api/users/bookings
  *   FavouritesModule    — GET/POST/PATCH/DELETE /api/menu/favourites
  *   ReviewsModule       — POST/GET /api/reviews
- *
- * Member 2 & 3 modules (tables, reservations, menu, promotions,
- * staff, private-events, payments, notifications) are NOT imported here.
- * They will be integrated by those team members in their own branches.
+ *   ReservationsModule  — /api/reservations and GET /api/tables
+ *   OrdersModule        — POST /api/orders
  */
 require('reflect-metadata');
 
@@ -26,6 +24,8 @@ const { AuthModule }       = require('./auth/auth.module');
 const { UsersModule }      = require('./users/users.module');
 const { FavouritesModule } = require('./favourites/favourites.module');
 const { ReviewsModule }    = require('./reviews/reviews.module');
+const { ReservationsModule } = require('./reservations/reservations.module');
+const { OrdersModule }        = require('./orders/orders.module');
 
 class AppModule {}
 
@@ -42,6 +42,8 @@ Module({
     UsersModule,
     FavouritesModule,
     ReviewsModule,
+    ReservationsModule,
+    OrdersModule,
   ],
 })(AppModule);
 

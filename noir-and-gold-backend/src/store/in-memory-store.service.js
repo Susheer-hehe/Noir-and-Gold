@@ -3,7 +3,7 @@
  * InMemoryStoreService  — Global singleton data store (Member 1)
  *
  * Pre-seeded with:
- *   • 1 Admin + 1 Member user
+ *   • Configured administrator and optional development demo users
  *   • 13 tables across 5 zones (matching the 3-D layout)
  *   • 25 menu items (starters, mains, desserts, beverages)
  *   • Empty arrays for reservations, orders, reviews, eventRequests, staff, promotions
@@ -12,7 +12,7 @@
  * the same in-memory arrays – no separate repositories needed.
  */
 
-const { Injectable } = require('@nestjs/common');
+const { ConflictException, Injectable } = require('@nestjs/common');
 const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcrypt');
 
@@ -135,42 +135,40 @@ const MENU_SEED = [
 
 class InMemoryStoreService {
   constructor() {
-    // Synchronous seed – bcrypt is called with a low round count so the
-    // singleton initialises fast in dev. The hashes are pre-computed strings.
     this._initStore();
   }
 
   _initStore() {
-    // Pre-hashed passwords (bcryptjs round 10):
-    // admin123!  → stored hash below
-    // member123! → stored hash below
-    // We generate them synchronously to avoid async constructor issues.
-    const adminHash  = bcrypt.hashSync('admin123!', 10);
-    const memberHash = bcrypt.hashSync('member123!', 10);
+    const seedDemoUsers = process.env.NODE_ENV !== 'production' && process.env.SEED_DEMO_USERS === 'true';
+    const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    const configuredPassword = process.env.ADMIN_PASSWORD;
+    if (Boolean(configuredEmail) !== Boolean(configuredPassword)) {
+      throw new Error('Set both ADMIN_EMAIL and ADMIN_PASSWORD to seed an administrator.');
+    }
 
-    this.users = [
-      makeUser({
-        id: 'user-admin-001',
+    this.users = [];
+    if (configuredEmail || seedDemoUsers) {
+      this.users.push(makeUser({
         fullName: 'Noir Admin',
-        email: 'admin@noirandgold.com',
-        passwordHash: adminHash,
+        email: configuredEmail || 'admin@noirandgold.com',
+        passwordHash: bcrypt.hashSync(configuredPassword || 'admin123!', 12),
         role: 'admin',
-        dietaryPreference: null,
-        seatingPreference: null,
-      }),
-      makeUser({
-        id: 'user-member-001',
+      }));
+    }
+    const demoMemberEmail = 'saim@noirandgold.com';
+    if (seedDemoUsers && configuredEmail !== demoMemberEmail) {
+      this.users.push(makeUser({
         fullName: 'Muhammad Saim',
-        email: 'saim@noirandgold.com',
-        passwordHash: memberHash,
+        email: demoMemberEmail,
+        passwordHash: bcrypt.hashSync('member123!', 10),
         role: 'member',
         dietaryPreference: 'halal',
         seatingPreference: 'window',
-      }),
-    ];
+      }));
+    }
 
-    this.tables       = [...TABLES_SEED];
-    this.menuItems    = [...MENU_SEED];
+    this.tables       = structuredClone(TABLES_SEED);
+    this.menuItems    = structuredClone(MENU_SEED);
     this.reservations = [];
     this.orders       = [];
     this.reviews      = [];
@@ -192,11 +190,16 @@ class InMemoryStoreService {
   }
 
   createUser(data) {
+    const email = data.email.toLowerCase();
+    if (this.users.some((user) => user.email.toLowerCase() === email)) {
+      throw new ConflictException('An account with this email already exists.');
+    }
+
     const now = new Date().toISOString();
     const user = {
       id: uuidv4(),
       fullName: data.fullName,
-      email: data.email.toLowerCase(),
+      email,
       passwordHash: data.passwordHash,
       role: data.role || 'member',
       dietaryPreference: data.dietaryPreference || null,
@@ -220,6 +223,24 @@ class InMemoryStoreService {
   deleteUser(id) {
     const idx = this.users.findIndex((u) => u.id === id);
     if (idx === -1) return false;
+
+    const clearedDetails = { userId: null, guestName: null, guestEmail: null, dietaryPreference: null };
+    for (const reservation of this.reservations) {
+      if (reservation.userId === id) {
+        Object.assign(reservation, clearedDetails, { specialRequests: '' });
+      }
+    }
+    for (const order of this.orders) {
+      if (order.userId === id) {
+        Object.assign(order, clearedDetails);
+      }
+    }
+    for (const review of this.reviews) {
+      if (review.authorId === id) {
+        Object.assign(review, { authorId: null, guestName: null, guestEmail: null });
+      }
+    }
+
     this.users.splice(idx, 1);
     return true;
   }
@@ -253,7 +274,11 @@ class InMemoryStoreService {
   }
 
   findApprovedReviews() {
-    return this.reviews.filter((r) => r.isApproved && !r.isDeleted).map((r) => ({ ...r }));
+    return this.reviews
+      .filter((review) => review.isApproved && !review.isDeleted)
+      .map(({ id, guestName, rating, title, body, isApproved, createdAt, updatedAt }) => ({
+        id, guestName, rating, title, body, isApproved, createdAt, updatedAt,
+      }));
   }
 
   findReviewById(id) {

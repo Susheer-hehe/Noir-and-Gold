@@ -2,15 +2,16 @@
 /**
  * JWT Passport Strategy
  * Reads JWT_SECRET from ConfigService — never hardcoded.
- * Validates the token payload ({ sub, role }) and attaches { userId, role } to req.user.
+ * Resolves the active account from the token subject and attaches its current role.
  */
 const { Injectable, UnauthorizedException } = require('@nestjs/common');
 const { PassportStrategy } = require('@nestjs/passport');
 const { ExtractJwt, Strategy } = require('passport-jwt');
 const { ConfigService } = require('@nestjs/config');
+const { InMemoryStoreService } = require('../store/in-memory-store.service');
 
 class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(configService) {
+  constructor(configService, store) {
     const secret = configService.get('jwt.secret');
     if (!secret) {
       throw new Error('JWT_SECRET environment variable is not defined.');
@@ -20,20 +21,24 @@ class JwtStrategy extends PassportStrategy(Strategy) {
       ignoreExpiration: false,
       secretOrKey: secret,
     });
+    this.store = store;
   }
 
   async validate(payload) {
-    if (!payload || !payload.sub || !payload.role) {
+    if (typeof payload?.sub !== 'string' || !payload.sub || typeof payload.role !== 'string' || !payload.role) {
       throw new UnauthorizedException('Invalid token payload.');
     }
+    const user = this.store.findUserById(payload.sub);
+    if (!user) throw new UnauthorizedException('User account is unavailable.');
+
     return {
-      userId: payload.sub,
-      role: payload.role,
+      userId: user.id,
+      role: user.role,
     };
   }
 }
 
 Injectable()(JwtStrategy);
-Reflect.defineMetadata('design:paramtypes', [ConfigService], JwtStrategy);
+Reflect.defineMetadata('design:paramtypes', [ConfigService, InMemoryStoreService], JwtStrategy);
 
 module.exports = { JwtStrategy };

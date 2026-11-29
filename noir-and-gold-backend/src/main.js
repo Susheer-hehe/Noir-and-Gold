@@ -13,13 +13,15 @@ const helmet             = require('helmet');
 
 const { AppModule }            = require('./app.module');
 const { HttpExceptionFilter }  = require('./common/filters/http-exception.filter');
-const { LoggingInterceptor }   = require('./common/interceptors/logging.interceptor');
+const { logHttpRequest }        = require('./common/middleware/http-logging.middleware');
 const { TransformInterceptor } = require('./common/interceptors/transform.interceptor');
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: ['log', 'error', 'warn'],
   });
+
+  app.use(logHttpRequest);
 
   // ── Security headers (helmet v7 exports the middleware directly) ──────────
   app.use(helmet());
@@ -50,7 +52,7 @@ async function bootstrap() {
   app.useGlobalFilters(new HttpExceptionFilter());
 
   // ── Global Interceptors ───────────────────────────────────────────────────
-  app.useGlobalInterceptors(new LoggingInterceptor(), new TransformInterceptor());
+  app.useGlobalInterceptors(new TransformInterceptor());
 
   // ── Listen ────────────────────────────────────────────────────────────────
   const port = parseInt(process.env.PORT, 10) || 3000;

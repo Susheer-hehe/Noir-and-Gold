@@ -2,11 +2,13 @@
 /**
  * Update Profile DTO (JavaScript + class-validator)
  */
-const { IsOptional, IsString, MinLength, MaxLength } = require('class-validator');
+const { Transform } = require('class-transformer');
+const { IsOptional, IsString, MinLength, MaxLength, ValidateIf } = require('class-validator');
 
 class UpdateProfileDto {}
 
-IsOptional()(UpdateProfileDto.prototype, 'fullName');
+ValidateIf((_, value) => value !== undefined)(UpdateProfileDto.prototype, 'fullName');
+Transform(({ value }) => typeof value === 'string' ? value.trim() : value)(UpdateProfileDto.prototype, 'fullName');
 IsString()(UpdateProfileDto.prototype, 'fullName');
 MinLength(2)(UpdateProfileDto.prototype, 'fullName');
 MaxLength(100)(UpdateProfileDto.prototype, 'fullName');

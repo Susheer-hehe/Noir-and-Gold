@@ -4,8 +4,10 @@
  */
 const { Test } = require('@nestjs/testing');
 const { ValidationPipe } = require('@nestjs/common');
+const bcrypt = require('bcrypt');
 const request = require('supertest');
 const { AppModule } = require('../src/app.module');
+const { InMemoryStoreService } = require('../src/store/in-memory-store.service');
 
 describe('NOIR & GOLD API (e2e)', () => {
   let app;
@@ -115,5 +117,56 @@ describe('NOIR & GOLD API (e2e)', () => {
 
     expect(profileRes.body.dietaryPreference).toBe('Halal');
     expect(profileRes.body.seatingPreference).toBe('Skyline Terrace');
+  });
+
+  it('rejects malformed profile updates and revokes a deleted administrator’s token', async () => {
+    const store = app.get(InMemoryStoreService);
+    const api = request(app.getHttpServer());
+    const password = 'LocalTestPassword4!';
+    const admin = store.createUser({
+      email: 'profile-admin@example.com',
+      fullName: 'Test Administrator',
+      role: 'admin',
+      passwordHash: await bcrypt.hash(password, 4),
+    });
+    const { body: login } = await api.post('/api/auth/login').send({ email: admin.email, password }).expect(200);
+
+    for (const changes of [[], {}, { fullName: null }, { fullName: '   ' }]) {
+      await api.patch('/api/users/profile').auth(login.accessToken, { type: 'bearer' }).send(changes).expect(400);
+    }
+    const { body: profile } = await api.get('/api/users/profile').auth(login.accessToken, { type: 'bearer' }).expect(200);
+    expect(profile.fullName).toBe(admin.fullName);
+    await api.get('/api/users').auth(login.accessToken, { type: 'bearer' }).expect(200);
+
+    await api.delete('/api/users/profile').auth(login.accessToken, { type: 'bearer' }).expect(200);
+    await api.get('/api/users').auth(login.accessToken, { type: 'bearer' }).expect(401);
+  });
+
+  it('keeps private review fields out of public responses and clears reviewer details on deletion', async () => {
+    const store = app.get(InMemoryStoreService);
+    const api = request(app.getHttpServer());
+    const { body: registration } = await api.post('/api/auth/register').send({
+      fullName: 'Review Test User',
+      email: 'reviews@example.com',
+      password: 'LocalTestPassword4!',
+    }).expect(201);
+    const { id } = store.createReview({
+      bookingRef: 'private-booking-reference',
+      authorId: registration.user.id,
+      guestName: registration.user.fullName,
+      guestEmail: registration.user.email,
+      rating: 5,
+    });
+    store.updateReview(id, { isApproved: true });
+
+    const { body: reviews } = await api.get('/api/reviews').expect(200);
+    const review = reviews.find((entry) => entry.id === id);
+    expect(review.rating).toBe(5);
+    expect(review).not.toHaveProperty('bookingRef');
+    expect(review).not.toHaveProperty('guestEmail');
+    expect(review).not.toHaveProperty('authorId');
+
+    await api.delete('/api/users/profile').auth(registration.accessToken, { type: 'bearer' }).expect(200);
+    expect(store.findReviewById(id)).toMatchObject({ authorId: null, guestName: null, guestEmail: null });
   });
 });

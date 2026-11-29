@@ -7,6 +7,7 @@ const { JwtService } = require('@nestjs/jwt');
 const { AuthService } = require('./auth.service');
 const { UsersService } = require('../users/users.service');
 const { UsersRepository } = require('../users/users.repository');
+const { InMemoryStoreService } = require('../store/in-memory-store.service');
 
 describe('AuthService', () => {
   let authService;
@@ -14,13 +15,14 @@ describe('AuthService', () => {
   let jwtService;
 
   beforeEach(() => {
-    const repo = new UsersRepository();
-    usersService = new UsersService(repo);
+    const store = new InMemoryStoreService();
+    const repo = new UsersRepository(store);
+    usersService = new UsersService(repo, store);
     jwtService = new JwtService({ secret: 'test-jwt-secret', signOptions: { expiresIn: '1h' } });
     authService = new AuthService(usersService, jwtService);
   });
 
-  it('registers a new guest, hashes password, and returns JWT', async () => {
+  it('registers a new member, hashes password, and returns JWT', async () => {
     const res = await authService.register({
       fullName: 'Evelyn Sterling',
       email: 'evelyn@example.com',
@@ -29,12 +31,12 @@ describe('AuthService', () => {
 
     expect(res.accessToken).toBeDefined();
     expect(res.user.email).toBe('evelyn@example.com');
-    expect(res.user.role).toBe('guest');
+    expect(res.user.role).toBe('member');
     expect(res.user.passwordHash).toBeUndefined();
 
     const decoded = jwtService.verify(res.accessToken);
     expect(decoded.sub).toBe(res.user.id);
-    expect(decoded.role).toBe('guest');
+    expect(decoded.role).toBe('member');
   });
 
   it('rejects duplicate email registration', async () => {
@@ -51,6 +53,22 @@ describe('AuthService', () => {
         password: 'Password123!',
       }),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('keeps email unique across simultaneous registrations', async () => {
+    const registration = {
+      fullName: 'Evelyn Sterling',
+      email: 'evelyn@example.com',
+      password: 'Password123!',
+    };
+    const results = await Promise.allSettled([
+      authService.register(registration),
+      authService.register({ ...registration, email: 'EVELYN@example.com' }),
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    const rejected = results.find((result) => result.status === 'rejected');
+    expect(rejected.reason).toBeInstanceOf(ConflictException);
   });
 
   it('logs in with valid credentials and rejects invalid password', async () => {

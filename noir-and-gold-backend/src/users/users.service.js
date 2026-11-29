@@ -8,7 +8,7 @@
  *   • findAllForAdmin
  *   • updatePasswordHash
  */
-const { Injectable, NotFoundException } = require('@nestjs/common');
+const { BadRequestException, Injectable, NotFoundException } = require('@nestjs/common');
 const { UsersRepository } = require('./users.repository');
 const { InMemoryStoreService } = require('../store/in-memory-store.service');
 
@@ -46,6 +46,9 @@ class UsersService {
   }
 
   async updateProfile(userId, updateDto) {
+    if (!updateDto || typeof updateDto !== 'object' || Array.isArray(updateDto) || Object.keys(updateDto).length === 0) {
+      throw new BadRequestException('Provide at least one profile field to update in a JSON object.');
+    }
     await this.findById(userId);
     const allowedUpdates = {};
     if (updateDto.fullName !== undefined)         allowedUpdates.fullName         = updateDto.fullName;
@@ -64,7 +67,7 @@ class UsersService {
   async deleteAccount(userId) {
     await this.findById(userId);
     await this.usersRepository.delete(userId);
-    return { message: 'Account and personal data have been permanently deleted.' };
+    return { message: 'Your account has been deleted.' };
   }
 
   /**
