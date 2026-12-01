@@ -15,6 +15,7 @@
 const { ConflictException, Injectable } = require('@nestjs/common');
 const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcrypt');
+const { EVENT_STATUS } = require('../common/constants');
 
 // ── Seed helpers ─────────────────────────────────────────────────────────────
 
@@ -131,6 +132,77 @@ const MENU_SEED = [
   makeMenuItem({ slug: 'bev-8',     name: 'Mineral Still Water',            course: 'beverage', price: 6,   memberDiscountPercent: 0,  dietaryTags: ['vegan', 'halal', 'gluten-free'], description: 'Fiji still water, 750 ml.' }),
 ];
 
+// ── Staff seed ────────────────────────────────────────────────────────────────
+const STAFF_SEED = [
+  { id: uuidv4(), fullName: 'James Whitfield',   role: 'manager',   email: 'j.whitfield@noirngold.com',  phone: '+1-555-0101', isActive: true,  createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+  { id: uuidv4(), fullName: 'Sophie Marceau',    role: 'host',      email: 's.marceau@noirngold.com',    phone: '+1-555-0102', isActive: true,  createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+  { id: uuidv4(), fullName: 'Alessandro Russo',  role: 'chef',      email: 'a.russo@noirngold.com',      phone: '+1-555-0103', isActive: true,  createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+  { id: uuidv4(), fullName: 'Priya Nair',        role: 'chef',      email: 'p.nair@noirngold.com',       phone: '+1-555-0104', isActive: true,  createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+  { id: uuidv4(), fullName: 'Marcus DuBois',     role: 'sommelier', email: 'm.dubois@noirngold.com',     phone: '+1-555-0105', isActive: true,  createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+  { id: uuidv4(), fullName: 'Lena Hartmann',     role: 'server',    email: 'l.hartmann@noirngold.com',   phone: '+1-555-0106', isActive: true,  createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+  { id: uuidv4(), fullName: 'Chloe Bennett',     role: 'server',    email: 'c.bennett@noirngold.com',    phone: '+1-555-0107', isActive: true,  createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+  { id: uuidv4(), fullName: 'Rafael Montoya',    role: 'server',    email: 'r.montoya@noirngold.com',    phone: '+1-555-0108', isActive: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+];
+
+// ── Promotions seed ───────────────────────────────────────────────────────────
+function todayPlus(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+}
+function todayMinus(days) {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d.toISOString().split('T')[0];
+}
+
+const PROMOTIONS_SEED = [
+  {
+    id: uuidv4(),
+    title: 'Winter Noir Tasting Menu',
+    description: 'Indulge in our exclusive 7-course tasting menu curated by Chef Alessandro. Available every Friday and Saturday evening through winter.',
+    discountPercent: 15,
+    startDate: todayMinus(10),
+    endDate: todayPlus(60),
+    isArchived: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: uuidv4(),
+    title: 'Member Cocktail Hour',
+    description: 'Registered members enjoy 20% off all cocktails and mocktails between 5pm and 7pm, Sunday through Thursday.',
+    discountPercent: 20,
+    startDate: todayMinus(5),
+    endDate: todayPlus(90),
+    isArchived: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: uuidv4(),
+    title: 'Truffle Season Special',
+    description: 'Celebrate black truffle season with an elevated prix-fixe menu featuring our signature truffle dishes.',
+    discountPercent: 0,
+    startDate: todayPlus(5),
+    endDate: todayPlus(45),
+    isArchived: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: uuidv4(),
+    title: 'Summer Terrace Launch',
+    description: 'Skyline Terrace opening special — complimentary welcome cocktail for all bookings.',
+    discountPercent: 0,
+    startDate: todayMinus(120),
+    endDate: todayMinus(60),
+    isArchived: true,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+];
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 class InMemoryStoreService {
@@ -173,8 +245,8 @@ class InMemoryStoreService {
     this.orders       = [];
     this.reviews      = [];
     this.eventRequests= [];
-    this.staff        = [];
-    this.promotions   = [];
+    this.staff        = structuredClone(STAFF_SEED);
+    this.promotions   = structuredClone(PROMOTIONS_SEED);
   }
 
   // ── User helpers ────────────────────────────────────────────────────────────
@@ -235,6 +307,11 @@ class InMemoryStoreService {
         Object.assign(order, clearedDetails);
       }
     }
+    for (const event of this.eventRequests) {
+      if (event.userId === id) {
+        Object.assign(event, { userId: null, contactName: null, contactEmail: null, specialRequests: '' });
+      }
+    }
     for (const review of this.reviews) {
       if (review.authorId === id) {
         Object.assign(review, { authorId: null, guestName: null, guestEmail: null });
@@ -243,6 +320,13 @@ class InMemoryStoreService {
 
     this.users.splice(idx, 1);
     return true;
+  }
+
+  hasConfirmedEventAt(venue, date, time, excludedEventId) {
+    return this.eventRequests.some((event) =>
+      event.venue === venue && event.date === date && event.time === time &&
+      event.status === EVENT_STATUS.CONFIRMED && event.id !== excludedEventId,
+    );
   }
 
   // ── Menu helpers ────────────────────────────────────────────────────────────

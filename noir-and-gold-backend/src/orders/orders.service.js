@@ -3,6 +3,7 @@
 const { randomUUID } = require('node:crypto');
 const { BadRequestException, ConflictException, Injectable, NotFoundException } = require('@nestjs/common');
 const { ROLES } = require('../common/constants');
+const { calculateUnitPricing } = require('../common/pricing');
 const { InMemoryStoreService } = require('../store/in-memory-store.service');
 
 class OrdersService {
@@ -24,22 +25,21 @@ class OrdersService {
       if (!menuItem) throw new NotFoundException(`Menu item ${menuItemId} not found.`);
       if (!menuItem.isAvailable) throw new ConflictException(`${menuItem.name} is unavailable.`);
 
-      const unitPriceCents = Math.round(menuItem.price * 100);
+      const { unitPriceCents, discountPercent, unitSavingsCents } = calculateUnitPricing(
+        menuItem.price,
+        isMember ? menuItem.memberDiscountPercent : 0,
+      );
       if (!Number.isFinite(menuItem.price) || menuItem.price < 0 || !Number.isSafeInteger(unitPriceCents)) {
         throw new ConflictException(`${menuItem.name} has an invalid price.`);
       }
 
-      const memberDiscount = menuItem.memberDiscountPercent;
-      const discountPercent = isMember && Number.isFinite(memberDiscount) && memberDiscount > 0 && memberDiscount <= 100
-        ? memberDiscount
-        : 0;
       const subtotalCents = unitPriceCents * quantity;
       if (!Number.isSafeInteger(quantity) || !Number.isSafeInteger(originalTotalCents + subtotalCents)) {
         throw new BadRequestException('Order quantity or total is too large.');
       }
 
       // Round per unit so splitting the same item across lines gives the same total.
-      const lineSavingsCents = Math.round(unitPriceCents * discountPercent / 100) * quantity;
+      const lineSavingsCents = unitSavingsCents * quantity;
       originalTotalCents += subtotalCents;
       savedCents += lineSavingsCents;
 

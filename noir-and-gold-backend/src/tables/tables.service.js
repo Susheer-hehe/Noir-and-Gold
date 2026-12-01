@@ -16,7 +16,7 @@ class TablesService {
       (ignoredBookingRef === undefined || reservation.bookingRef !== ignoredBookingRef),
     );
 
-    if (isReserved) return 'reserved';
+    if (isReserved || this.store.hasConfirmedEventAt(table.zone, date, time)) return 'reserved';
     if (!table.isAvailable || table.isUnderMaintenance) return 'unavailable';
     return 'available';
   }
