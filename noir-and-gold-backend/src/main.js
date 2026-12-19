@@ -1,10 +1,5 @@
 'use strict';
-/**
- * NOIR & GOLD API — Application Entry Point
- *
- * Phase 1: NestJS server starts WITHOUT a MongoDB connection.
- * Database integration will be added in Phase 2.
- */
+
 require('reflect-metadata');
 
 const { NestFactory }    = require('@nestjs/core');
@@ -16,11 +11,13 @@ const { HttpExceptionFilter }  = require('./common/filters/http-exception.filter
 const { logHttpRequest }        = require('./common/middleware/http-logging.middleware');
 const { TransformInterceptor } = require('./common/interceptors/transform.interceptor');
 
-async function bootstrap() {
+async function bootstrap(port = parseInt(process.env.PORT, 10) || 3000, host = process.env.API_HOST) {
   const app = await NestFactory.create(AppModule, {
+    rawBody: true,
     logger: ['log', 'error', 'warn'],
   });
 
+  app.enableShutdownHooks();
   app.use(logHttpRequest);
 
   // ── Security headers (helmet v7 exports the middleware directly) ──────────
@@ -55,14 +52,12 @@ async function bootstrap() {
   app.useGlobalInterceptors(new TransformInterceptor());
 
   // ── Listen ────────────────────────────────────────────────────────────────
-  const port = parseInt(process.env.PORT, 10) || 3000;
-  await app.listen(port);
-
-  console.log(`\n🖤  NOIR & GOLD API is running on http://localhost:${port}/api`);
-  console.log(`🏥  Health check → http://localhost:${port}/api/health\n`);
+  await app.listen(port,host);
+  return app;
 }
 
-bootstrap().catch((err) => {
+module.exports = { bootstrap };
+if (require.main === module) bootstrap().catch((err) => {
   console.error('Fatal: failed to start NOIR & GOLD API', err);
   process.exit(1);
 });

@@ -2,12 +2,12 @@
 const { Module } = require('@nestjs/common');
 const { FavouritesController } = require('./favourites.controller');
 const { FavouritesService }    = require('./favourites.service');
-const { StoreModule }          = require('../store/store.module');
+const { DatabaseModule }          = require('../database/database.module');
 
 class FavouritesModule {}
 
 Module({
-  imports:     [StoreModule],
+  imports:     [DatabaseModule],
   controllers: [FavouritesController],
   providers:   [FavouritesService],
 })(FavouritesModule);

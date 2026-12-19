@@ -3,7 +3,7 @@
 /**
  * EventsController — Private event bookings (Member 3)
  *
- * POST   /api/events        — create event (guest or member via OptionalJwtAuthGuard)
+ * POST   /api/events        — create event (JwtAuthGuard required)
  * GET    /api/events        — list events (JwtAuthGuard required)
  * GET    /api/events/:id    — get one event (JwtAuthGuard required)
  * PATCH  /api/events/:id    — update event (JwtAuthGuard required)
@@ -21,7 +21,6 @@ const {
   UseGuards,
 } = require('@nestjs/common');
 
-const { OptionalJwtAuthGuard } = require('../common/guards/optional-jwt-auth.guard');
 const { JwtAuthGuard } = require('../common/guards/jwt-auth.guard');
 const { CurrentUser } = require('../common/decorators/current-user.decorator');
 const { EventsService } = require('./events.service');
@@ -58,10 +57,12 @@ Controller('events')(EventsController);
 Reflect.defineMetadata('design:paramtypes', [EventsService], EventsController);
 
 // POST /api/events
-UseGuards(OptionalJwtAuthGuard)(EventsController.prototype, 'create', Object.getOwnPropertyDescriptor(EventsController.prototype, 'create'));
+UseGuards(JwtAuthGuard)(EventsController.prototype, 'create', Object.getOwnPropertyDescriptor(EventsController.prototype, 'create'));
 Post()(EventsController.prototype, 'create', Object.getOwnPropertyDescriptor(EventsController.prototype, 'create'));
 Body()(EventsController.prototype, 'create', 0);
 CurrentUser()(EventsController.prototype, 'create', 1);
+
+Reflect.defineMetadata('design:paramtypes', [CreateEventDto, Object], EventsController.prototype, 'create');
 
 // GET /api/events
 UseGuards(JwtAuthGuard)(EventsController.prototype, 'findAll', Object.getOwnPropertyDescriptor(EventsController.prototype, 'findAll'));

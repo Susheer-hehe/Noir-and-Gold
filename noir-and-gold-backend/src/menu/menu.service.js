@@ -10,11 +10,12 @@
 
 const { Injectable } = require('@nestjs/common');
 const { calculateUnitPricing } = require('../common/pricing');
-const { InMemoryStoreService } = require('../store/in-memory-store.service');
+const { PostgresService } = require('../database/postgres.service');
 
+const { list } = require('../database/records');
 class MenuService {
-  constructor(store) {
-    this.store = store;
+  constructor(db) {
+    this.db = db;
   }
 
   /**
@@ -22,19 +23,14 @@ class MenuService {
    * @param {string} [course]  - starter | main | dessert | beverage
    * @param {string} [tag]     - vegetarian | vegan | gluten-free | halal
    */
-  findAll({ course, tag } = {}) {
-    let items = this.store.menuItems.filter((item) => !item.isDeleted);
-
-    if (course) {
-      items = items.filter((item) => item.course === course);
-    }
-
-    if (tag) {
-      items = items.filter((item) => Array.isArray(item.dietaryTags) && item.dietaryTags.includes(tag));
-    }
-
-    // Shape the response — clearly expose memberDiscountPercent so callers
-    // can see member perks at a glance.
+  async findAll({ course, tag } = {}) {
+    const items = await list(
+      this.db,
+      `SELECT * FROM menu_items WHERE NOT is_deleted AND is_available
+      AND ($1::text IS NULL OR course=$1) AND ($2::text IS NULL OR dietary_tags ? $2)
+      ORDER BY created_at,id`,
+      [course, tag],
+    );
     return items.map((item) => {
       const { unitPriceCents, discountPercent, unitSavingsCents } = calculateUnitPricing(
         item.price,
@@ -45,6 +41,7 @@ class MenuService {
         name: item.name,
         slug: item.slug,
         description: item.description,
+        imageUrl: item.imageUrl,
         course: item.course,
         price: unitPriceCents / 100,
         memberDiscountPercent: discountPercent,
@@ -56,12 +53,12 @@ class MenuService {
   }
 
   /** Find a single menu item by id (non-deleted). */
-  findOne(id) {
-    return this.store.findMenuItemById(id);
+  async findOne(id) {
+    return (await list(this.db, 'SELECT * FROM menu_items WHERE id=$1 AND NOT is_deleted AND is_available', [id]))[0];
   }
 }
 
 Injectable()(MenuService);
-Reflect.defineMetadata('design:paramtypes', [InMemoryStoreService], MenuService);
+Reflect.defineMetadata('design:paramtypes', [PostgresService], MenuService);
 
 module.exports = { MenuService };

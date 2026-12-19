@@ -8,14 +8,14 @@
  */
 
 const { Module } = require('@nestjs/common');
-const { StoreModule } = require('../store/store.module');
+const { DatabaseModule } = require('../database/database.module');
 const { MenuController } = require('./menu.controller');
 const { MenuService } = require('./menu.service');
 
 class MenuModule {}
 
 Module({
-  imports: [StoreModule],
+  imports: [DatabaseModule],
   controllers: [MenuController],
   providers: [MenuService],
   exports: [MenuService],

@@ -1,7 +1,7 @@
 'use strict';
 
 const { Module } = require('@nestjs/common');
-const { StoreModule } = require('../store/store.module');
+const { DatabaseModule } = require('../database/database.module');
 const { MailModule } = require('../mail/mail.module');
 const { EventsController } = require('./events.controller');
 const { EventsService } = require('./events.service');
@@ -9,7 +9,7 @@ const { EventsService } = require('./events.service');
 class EventsModule {}
 
 Module({
-  imports: [StoreModule, MailModule],
+  imports: [require("../payments/payments.module").PaymentsModule, DatabaseModule, MailModule],
   controllers: [EventsController],
   providers: [EventsService],
   exports: [EventsService],

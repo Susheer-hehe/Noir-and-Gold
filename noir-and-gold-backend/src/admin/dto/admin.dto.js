@@ -25,11 +25,34 @@ const { RESERVATION_STATUS, STAFF_ROLES, MENU_COURSES, DIETARY_TAGS } = require(
 
 class CreateMenuItemDto {}
 
+const { Transform } = require('class-transformer');
+const { IsArray } = require('class-validator');
+for (const field of ['price', 'memberDiscountPercent']) {
+  Transform(({ value }) => typeof value === 'string' && value.trim() ? Number(value) : value)(CreateMenuItemDto.prototype, field);
+}
+Transform(({ value }) => value === 'true' ? true : value === 'false' ? false : value)(CreateMenuItemDto.prototype, 'isAvailable');
+for (const field of ['tags', 'dietaryTags']) {
+  IsOptional()(CreateMenuItemDto.prototype, field);
+  Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    if (value.startsWith('[')) {
+      try { return JSON.parse(value); } catch { return value; }
+    }
+    return value.split(',').map(tag => tag.trim()).filter(Boolean);
+  })(CreateMenuItemDto.prototype, field);
+  IsArray()(CreateMenuItemDto.prototype, field);
+  IsString({ each: true })(CreateMenuItemDto.prototype, field);
+}
+
 IsString()(CreateMenuItemDto.prototype, 'name');
 IsNotEmpty()(CreateMenuItemDto.prototype, 'name');
 
+IsOptional()(CreateMenuItemDto.prototype, 'slug');
 IsString()(CreateMenuItemDto.prototype, 'slug');
 IsNotEmpty()(CreateMenuItemDto.prototype, 'slug');
+
+IsOptional()(CreateMenuItemDto.prototype, 'imageUrl');
+IsString()(CreateMenuItemDto.prototype, 'imageUrl');
 
 IsOptional()(CreateMenuItemDto.prototype, 'description');
 IsString()(CreateMenuItemDto.prototype, 'description');
@@ -45,7 +68,6 @@ IsNumber()(CreateMenuItemDto.prototype, 'memberDiscountPercent');
 Min(0)(CreateMenuItemDto.prototype, 'memberDiscountPercent');
 Max(100)(CreateMenuItemDto.prototype, 'memberDiscountPercent');
 
-IsOptional()(CreateMenuItemDto.prototype, 'dietaryTags');
 
 IsOptional()(CreateMenuItemDto.prototype, 'isAvailable');
 IsBoolean()(CreateMenuItemDto.prototype, 'isAvailable');

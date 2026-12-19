@@ -1,21 +1,25 @@
 'use strict';
 /**
- * AuthService Unit Tests (In-Memory Repository)
+ * AuthService Unit Tests (PostgreSQL)
  */
 const { ConflictException, UnauthorizedException, BadRequestException } = require('@nestjs/common');
 const { JwtService } = require('@nestjs/jwt');
 const { AuthService } = require('./auth.service');
 const { UsersService } = require('../users/users.service');
 const { UsersRepository } = require('../users/users.repository');
-const { InMemoryStoreService } = require('../store/in-memory-store.service');
+const testDatabase = require('../../test/database');
+jest.setTimeout(30000);
 
 describe('AuthService', () => {
   let authService;
   let usersService;
   let jwtService;
 
-  beforeEach(() => {
-    const store = new InMemoryStoreService();
+  let store;
+  beforeAll(async () => { store = await testDatabase(); });
+  afterAll(async () => { await store?.onModuleDestroy(); });
+  beforeEach(async () => {
+    await store.query('DELETE FROM users');
     const repo = new UsersRepository(store);
     usersService = new UsersService(repo, store);
     jwtService = new JwtService({ secret: 'test-jwt-secret', signOptions: { expiresIn: '1h' } });

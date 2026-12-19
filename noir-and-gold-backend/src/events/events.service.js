@@ -1,207 +1,167 @@
 'use strict';
-
-/**
- * EventsService — Private event bookings for Chef's VIP Vault and Skyline Terrace (Member 3)
- *
- * POST /api/events         — create event request (guest or member)
- * GET  /api/events         — list events (members see their own; admin sees all)
- * GET  /api/events/:id     — get one event
- * PATCH /api/events/:id    — update event
- * DELETE /api/events/:id   — cancel/withdraw event
- */
-
-const { randomBytes } = require('node:crypto');
 const {
+  Injectable,
   BadRequestException,
   ConflictException,
-  ForbiddenException,
-  Injectable,
   NotFoundException,
+  ForbiddenException,
 } = require('@nestjs/common');
-const { isISO8601 } = require('class-validator');
-const { v4: uuidv4 } = require('uuid');
-const { EVENT_STATUS, PRIVATE_EVENT_VENUES, RESERVATION_STATUS, ROLES } = require('../common/constants');
-const { InMemoryStoreService } = require('../store/in-memory-store.service');
+const { randomUUID } = require('node:crypto');
+const { PostgresService } = require('../database/postgres.service');
+const { one, list, save, member, record } = require('../database/records');
 const { MailService } = require('../mail/mail.service');
-
-class EventsService {
-  constructor(store, mailService) {
-    this.store = store;
-    this.mailService = mailService;
-  }
-
-  _generateEventRef() {
-    let ref;
-    do {
-      ref = `EVT-${randomBytes(3).toString('hex').toUpperCase()}`;
-    } while (this.store.eventRequests.some((e) => e.eventRef === ref));
-    return ref;
-  }
-
-  create(data, requestUser) {
-    const user = requestUser && this.store.findUserById(requestUser.userId);
-
-    // Guests must supply contact details
-    if (!user && (!data.guestName || !data.guestEmail)) {
-      throw new BadRequestException('Guests must supply guestName and guestEmail.');
-    }
-
-    const now = new Date().toISOString();
-    const event = {
-      id: uuidv4(),
-      eventRef: this._generateEventRef(),
-      userId: user?.id ?? null,
-      contactName: user ? user.fullName : (data.guestName || data.contactName).trim(),
-      contactEmail: user ? user.email : (data.guestEmail || data.contactEmail).toLowerCase(),
-      venue: data.venue,
-      date: data.date,
-      time: data.time,
-      guestCount: data.guestCount,
-      eventType: (data.eventType || 'Private Dining').trim(),
-      specialRequests: (data.specialRequests || '').trim(),
-      status: EVENT_STATUS.PENDING,
-      depositPaid: false,
-      depositAmount: this._calcDeposit(data.venue, data.guestCount),
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    this.store.eventRequests.push(event);
-
-    // Fire confirmation email (logs to terminal)
-    this.mailService.sendEventConfirmation(event);
-
-    const greeting = user
-      ? `Welcome back, ${user.fullName}. Your private event request has been received.`
-      : 'Your private event request has been received. We will contact you shortly.';
-
-    return { ...event, message: greeting };
-  }
-
-  /**
-   * Calculate a deposit based on venue and headcount.
-   * VIP Vault: $150 per person; Skyline Terrace: $120 per person. Min $500.
-   */
-  _calcDeposit(venue, guestCount) {
-    const ratePerPerson = venue.includes('VIP') ? 150 : 120;
-    return Math.max(500, ratePerPerson * guestCount);
-  }
-
-  findAll(requestUser) {
-    if (!requestUser) return [];
-
-    if (requestUser.role === ROLES.ADMIN) {
-      return [...this.store.eventRequests];
-    }
-
-    // Members see only their own events
-    return this.store.eventRequests.filter((e) => e.userId === requestUser.userId);
-  }
-
-  _findEvent(id) {
-    const event = this.store.eventRequests.find((e) => e.id === id);
-    if (!event) throw new NotFoundException(`Event ${id} not found.`);
-    return event;
-  }
-
-  findOne(id, requestUser) {
-    const event = this._findEvent(id);
-    // Guests cannot look up events by id unless admin; members see their own
-    if (requestUser) {
-      if (requestUser.role !== ROLES.ADMIN && event.userId !== requestUser.userId) {
-        throw new ForbiddenException('Access denied.');
-      }
-    } else {
-      throw new ForbiddenException('Authentication required to view event details.');
-    }
-
-    return event;
-  }
-
-  findByRef(eventRef) {
-    const event = this.store.eventRequests.find((e) => e.eventRef === eventRef);
-    if (!event) throw new NotFoundException(`Event ${eventRef} not found.`);
-    return event;
-  }
-
-  update(id, updates, requestUser) {
-    const event = this.findOne(id, requestUser);
-    const isAdmin = requestUser.role === ROLES.ADMIN;
-    if (!isAdmin && updates.status !== undefined) {
-      throw new ForbiddenException('Only an administrator can change an event status.');
-    }
-    if (!isAdmin && event.status !== EVENT_STATUS.PENDING) {
-      throw new BadRequestException(`Cannot modify an event with status '${event.status}'.`);
-    }
-    return this._saveUpdate(event, updates);
-  }
-
-  updateStatus(id, status) {
-    const event = this._findEvent(id);
-    if (!Object.values(EVENT_STATUS).includes(status)) {
-      throw new BadRequestException('Invalid event status.');
-    }
-    return this._saveUpdate(event, { status });
-  }
-
-  _saveUpdate(event, updates) {
-    const updated = {
-      ...event,
-      ...updates,
-      id: event.id,
-      eventRef: event.eventRef,
-      updatedAt: new Date().toISOString(),
-    };
-    if (updated.status === EVENT_STATUS.CONFIRMED) this._checkAvailability(updated);
-    Object.assign(event, updated);
-    return { ...event };
-  }
-
-  _checkAvailability({ id, venue, date, time }) {
-    if (!PRIVATE_EVENT_VENUES.includes(venue) ||
-        typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !isISO8601(date, { strict: true }) ||
-        typeof time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-      throw new BadRequestException('A confirmed event needs a valid venue, date (YYYY-MM-DD), and time (HH:mm).');
-    }
-    const hasReservation = this.store.reservations.some((reservation) =>
-      reservation.zone === venue && reservation.date === date && reservation.time === time &&
-      reservation.status !== RESERVATION_STATUS.CANCELLED,
-    );
-    if (hasReservation || this.store.hasConfirmedEventAt(venue, date, time, id)) {
-      throw new ConflictException('The venue already has a booking at the selected date and time.');
-    }
-  }
-
-  cancel(id, requestUser) {
-    const idx = this.store.eventRequests.findIndex((e) => e.id === id);
-    if (idx === -1) throw new NotFoundException(`Event ${id} not found.`);
-
-    const event = this.store.eventRequests[idx];
-
-    if (requestUser?.role !== ROLES.ADMIN && event.userId !== requestUser?.userId) {
-      throw new ForbiddenException('Access denied.');
-    }
-
-    const newStatus =
-      requestUser?.role === ROLES.ADMIN ? EVENT_STATUS.DECLINED : EVENT_STATUS.WITHDRAWN;
-
-    this.store.eventRequests[idx] = {
-      ...event,
-      status: newStatus,
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (event.contactEmail) this.mailService.sendEventCancellation({ ...this.store.eventRequests[idx] });
-
-    return { message: `Event ${event.eventRef} has been ${newStatus}.` };
-  }
+const { randomBytes } = require('node:crypto');
+function shape({ preferredDate, preferredTime, cateringNotes, paymentStatus, ...row }) {
+  return {
+    ...row,
+    eventId: row.id,
+    notes: cateringNotes,
+    date: preferredDate,
+    time: preferredTime?.slice(0, 5),
+    specialRequests: cateringNotes,
+    paymentStatus,
+    depositPaid: paymentStatus === 'paid',
+  };
+}
+function authorize(event, user) {
+  if (!user || (user.role !== 'admin' && event.userId !== user.userId))
+    throw new ForbiddenException('Access denied.');
 }
 
+class EventsService {
+  constructor(db, mail, payments) {
+    this.payments = payments;
+    this.mail = mail;
+    this.db = db;
+  }
+
+  async create(data, user) {
+    const event = await this.db.transaction(async (db) => {
+      const owner = await member(db, user);
+      const name = owner?.fullName || data.guestName || data.contactName;
+      const email = owner?.email || data.guestEmail || data.contactEmail;
+      if (!name || !email) throw new BadRequestException('Contact details required.');
+      return shape(
+        await one(
+          db,
+          `INSERT INTO event_requests(id,event_ref,user_id,contact_name,contact_email,
+        venue,event_type,preferred_date,preferred_time,guest_count,catering_notes)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+          [
+            randomUUID(),
+            'EVT-' + randomBytes(16).toString('hex').toUpperCase(),
+            owner?.id,
+            name.trim(),
+            email.toLowerCase(),
+            data.venue,
+            data.eventType || 'Private Dining',
+            data.date,
+            data.time,
+            data.guestCount,
+            data.specialRequests ?? data.notes ?? '',
+          ],
+        ),
+      );
+    });
+    this.mail.sendEventConfirmation(event);
+    return {
+      ...event,
+      message:
+        (user ? 'Welcome back, ' + event.contactName + '. ' : '') +
+        'Your private event request has been received.',
+    };
+  }
+  async findAll(user, { status, venue } = {}) {
+    if (!user) return [];
+    return (
+      await list(
+        this.db,
+        `SELECT * FROM event_requests WHERE NOT is_deleted AND ($1 OR user_id=$2)
+      AND ($3::text IS NULL OR status=$3) AND ($4::text IS NULL OR venue=$4) ORDER BY created_at`,
+        [user.role === 'admin', user.userId, status, venue],
+      )
+    ).map(shape);
+  }
+  async findOne(id, user) {
+    const event = shape(
+      await one(this.db, 'SELECT * FROM event_requests WHERE id=$1 AND NOT is_deleted', [id]),
+    );
+    authorize(event, user);
+    return event;
+  }
+  async findByRef(ref) {
+    return shape(
+      await one(this.db, 'SELECT * FROM event_requests WHERE event_ref=$1 AND NOT is_deleted', [ref]),
+    );
+  }
+  updateStatus(id, status) {
+    if (!['approved', 'confirmed', 'declined', 'withdrawn', 'pending'].includes(status))
+      throw new BadRequestException('Invalid event status.');
+    return this.update(id, { status }, { role: 'admin' });
+  }
+  async update(id, changes, user, cancel = false) {
+    const { event, changed } = await this.db.transaction(async (db) => {
+      const old = shape(
+        await one(db, 'SELECT * FROM event_requests WHERE id=$1 AND NOT is_deleted FOR UPDATE', [id]),
+      );
+      authorize(old, user);
+      if (!cancel && user.role !== 'admin') {
+        if (changes.status !== undefined) throw new ForbiddenException('Only admins can change status.');
+        if (old.status !== 'pending') throw new BadRequestException('Only pending events can be edited.');
+      }
+      const { venue, date, time, guestCount, eventType, specialRequests } = { ...old, ...changes };
+      // Older admin clients use "confirmed" to request approval.
+      const status = changes.status === 'confirmed' && old.status !== 'confirmed'
+        ? 'approved' : changes.status ?? old.status;
+      if (['approved', 'confirmed'].includes(status)) {
+        if (!time) throw new BadRequestException('Set a time before approving the event.');
+        await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [JSON.stringify([venue, date, time])]);
+        const conflicts = await db.query(
+          `SELECT 1 FROM reservations WHERE zone=$1 AND reservation_date=$2 AND reservation_time=$3 AND status IN ('confirmed','seated')
+          UNION ALL SELECT 1 FROM event_requests WHERE venue=$1 AND preferred_date=$2 AND preferred_time=$3
+          AND id<>$4 AND status IN ('approved','confirmed') AND NOT is_deleted`,
+          [venue, date, time, id],
+        );
+        if (conflicts.rows.length) throw new ConflictException('Venue already booked.');
+      }
+      const changed = old.status !== status;
+      if (
+        changed &&
+        old.status !== 'pending' &&
+        !(['approved', 'confirmed'].includes(old.status) && ['withdrawn', 'declined'].includes(status))
+      )
+        throw new BadRequestException('Invalid event transition.');
+      if (['approved', 'confirmed'].includes(old.status) && (guestCount !== old.guestCount || venue !== old.venue))
+        throw new BadRequestException('Deposit terms are locked.');
+      if (changed && old.paymentStatus === 'paid') await this.payments.refund(db, id);
+      const event = shape(
+        await one(
+          db,
+          `UPDATE event_requests SET venue=$2,preferred_date=$3,preferred_time=$4,status=$5,
+        guest_count=$6,event_type=$7,catering_notes=$8,updated_at=now() WHERE id=$1 RETURNING *`,
+          [id, venue, date, time, status, guestCount, eventType, specialRequests],
+        ),
+      );
+      if (changed && status === 'approved') await this.payments.ensureIntent(db, event);
+      return { event, changed };
+    });
+    if (changed && event.contactEmail) {
+      if (cancel) this.mail.sendEventCancellation(event);
+      else this.mail.sendEventStatus?.(event);
+    }
+    return event;
+  }
+  async cancel(id, user) {
+    const status = user?.role === 'admin' ? 'declined' : 'withdrawn';
+    const event = await this.update(id, { status }, user, true);
+
+    return { message: `Event ${event.eventRef} has been ${status}.` };
+  }
+}
 Injectable()(EventsService);
 Reflect.defineMetadata(
   'design:paramtypes',
-  [InMemoryStoreService, MailService],
+  [PostgresService, MailService, require('../payments/payments.service').PaymentsService],
   EventsService,
 );
-
 module.exports = { EventsService };
