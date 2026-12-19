@@ -64,6 +64,7 @@ const STAFF_ROLES = Object.freeze({
 });
 
 const EVENT_STATUS = Object.freeze({
+  APPROVED: 'approved',
   PENDING:   'pending',
   CONFIRMED: 'confirmed',
   DECLINED:  'declined',

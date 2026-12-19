@@ -1,24 +1,17 @@
 'use strict';
-/**
- * UsersService — member profile management.
- *
- * Covers Member 1 scope:
- *   • getProfile / updateProfile / deleteAccount
- *   • getBookingHistory  (reads from InMemoryStoreService.reservations)
- *   • findAllForAdmin
- *   • updatePasswordHash
- */
+
 const { BadRequestException, Injectable, NotFoundException } = require('@nestjs/common');
 const { UsersRepository } = require('./users.repository');
-const { InMemoryStoreService } = require('../store/in-memory-store.service');
+const { PostgresService } = require('../database/postgres.service');
 
+const { orders } = require('../database/history');
+const { mapReservation } = require('../reservations/reservations.service');
 class UsersService {
-  constructor(usersRepository, store) {
+  constructor(usersRepository, database) {
     this.usersRepository = usersRepository;
-    this.store = store;
+    this.database = database;
   }
 
-  /** Strip sensitive fields before returning a user object. */
   toPublicUser(user) {
     if (!user) return null;
     const { passwordHash, ...publicUser } = user;
@@ -46,14 +39,21 @@ class UsersService {
   }
 
   async updateProfile(userId, updateDto) {
-    if (!updateDto || typeof updateDto !== 'object' || Array.isArray(updateDto) || Object.keys(updateDto).length === 0) {
+    if (
+      !updateDto ||
+      typeof updateDto !== 'object' ||
+      Array.isArray(updateDto) ||
+      Object.keys(updateDto).length === 0
+    ) {
       throw new BadRequestException('Provide at least one profile field to update in a JSON object.');
     }
     await this.findById(userId);
     const allowedUpdates = {};
-    if (updateDto.fullName !== undefined)         allowedUpdates.fullName         = updateDto.fullName;
-    if (updateDto.dietaryPreference !== undefined) allowedUpdates.dietaryPreference = updateDto.dietaryPreference;
-    if (updateDto.seatingPreference !== undefined) allowedUpdates.seatingPreference = updateDto.seatingPreference;
+    if (updateDto.fullName !== undefined) allowedUpdates.fullName = updateDto.fullName;
+    if (updateDto.dietaryPreference !== undefined)
+      allowedUpdates.dietaryPreference = updateDto.dietaryPreference;
+    if (updateDto.seatingPreference !== undefined)
+      allowedUpdates.seatingPreference = updateDto.seatingPreference;
 
     const updated = await this.usersRepository.update(userId, allowedUpdates);
     return this.toPublicUser(updated);
@@ -70,19 +70,16 @@ class UsersService {
     return { message: 'Your account has been deleted.' };
   }
 
-  /**
-   * Returns reservations + orders belonging to this member.
-   * Uses InMemoryStoreService directly so Member 2's data is visible here.
-   */
   async getBookingHistory(userId) {
     await this.findById(userId);
-    const reservations = this.store.reservations
-      .filter((r) => r.userId === userId)
-      .map((r) => ({ ...r }));
-    const orders = this.store.orders
-      .filter((o) => o.userId === userId)
-      .map((o) => ({ ...o }));
-    return { reservations, orders };
+    const { rows: reservationRows } = await this.database.query(
+      'SELECT * FROM reservations WHERE user_id = $1 ORDER BY reservation_date DESC, reservation_time DESC',
+      [userId],
+    );
+    return {
+      reservations: reservationRows.map(mapReservation),
+      orders: await orders(this.database, { userId }),
+    };
   }
 
   async findAllForAdmin() {
@@ -92,6 +89,6 @@ class UsersService {
 }
 
 Injectable()(UsersService);
-Reflect.defineMetadata('design:paramtypes', [UsersRepository, InMemoryStoreService], UsersService);
+Reflect.defineMetadata('design:paramtypes', [UsersRepository, PostgresService], UsersService);
 
 module.exports = { UsersService };

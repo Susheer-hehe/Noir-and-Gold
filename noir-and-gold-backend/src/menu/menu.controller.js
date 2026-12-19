@@ -22,10 +22,10 @@ class MenuController {
     this.menuService = menuService;
   }
 
-  findAll(query) {
+  async findAll(query) {
     const course = query.course || undefined;
     const tag = query.tag || undefined;
-    const items = this.menuService.findAll({ course, tag });
+    const items = await this.menuService.findAll({ course, tag });
     return {
       count: items.length,
       filters: { course: course || null, tag: tag || null },

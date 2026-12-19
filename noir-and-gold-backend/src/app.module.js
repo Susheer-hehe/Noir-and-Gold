@@ -4,7 +4,6 @@
  *
  * Active modules:
  *   HealthModule        — GET /api/health
- *   StoreModule         — global InMemoryStoreService (shared data layer)
  *   AuthModule          — POST /api/auth/register, POST /api/auth/login, GET /api/auth/me
  *   UsersModule         — GET/PATCH/DELETE /api/users/profile, GET /api/users/bookings
  *   FavouritesModule    — GET/POST/PATCH/DELETE /api/menu/favourites
@@ -24,7 +23,6 @@ const { ConfigModule } = require('@nestjs/config');
 const configuration    = require('./config/configuration');
 
 const { HealthModule }       = require('./health/health.module');
-const { StoreModule }        = require('./store/store.module');
 const { AuthModule }         = require('./auth/auth.module');
 const { UsersModule }        = require('./users/users.module');
 const { FavouritesModule }   = require('./favourites/favourites.module');
@@ -37,6 +35,7 @@ const { PromotionsModule }   = require('./promotions/promotions.module');
 const { EventsModule }       = require('./events/events.module');
 const { PaymentsModule }     = require('./payments/payments.module');
 const { AdminModule }        = require('./admin/admin.module');
+const { DatabaseModule }     = require('./database/database.module');
 
 class AppModule {}
 
@@ -47,7 +46,7 @@ Module({
       load:        [configuration],
       envFilePath: '.env',
     }),
-    StoreModule,
+    DatabaseModule,
     HealthModule,
     AuthModule,
     UsersModule,

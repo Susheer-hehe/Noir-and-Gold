@@ -2,12 +2,12 @@
 const { Module } = require('@nestjs/common');
 const { ReviewsController } = require('./reviews.controller');
 const { ReviewsService }    = require('./reviews.service');
-const { StoreModule }       = require('../store/store.module');
+const { DatabaseModule }       = require('../database/database.module');
 
 class ReviewsModule {}
 
 Module({
-  imports:     [StoreModule],
+  imports:     [DatabaseModule],
   controllers: [ReviewsController],
   providers:   [ReviewsService],
 })(ReviewsModule);

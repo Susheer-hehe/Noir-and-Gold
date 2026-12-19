@@ -1,14 +1,14 @@
 'use strict';
 
 const { Module } = require('@nestjs/common');
-const { StoreModule } = require('../store/store.module');
+const { DatabaseModule } = require('../database/database.module');
 const { TablesController } = require('./tables.controller');
 const { TablesService } = require('./tables.service');
 
 class TablesModule {}
 
 Module({
-  imports: [StoreModule],
+  imports: [DatabaseModule],
   controllers: [TablesController],
   providers: [TablesService],
   exports: [TablesService],

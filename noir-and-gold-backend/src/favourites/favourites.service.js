@@ -1,94 +1,60 @@
 'use strict';
-/**
- * FavouritesService — Members save / annotate / remove favourite menu items.
- *
- * Stored inside the user object in InMemoryStoreService:
- *   user.favourites = [{ menuItemId, note, savedAt }]
- *
- * Endpoints (all require JwtAuthGuard):
- *   GET    /api/menu/favourites          — list saved dishes
- *   POST   /api/menu/favourites          — add a dish
- *   PATCH  /api/menu/favourites/:itemId  — update personal note
- *   DELETE /api/menu/favourites/:itemId  — remove
- */
-const { Injectable, NotFoundException, ConflictException } = require('@nestjs/common');
-const { InMemoryStoreService } = require('../store/in-memory-store.service');
+const {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ForbiddenException,
+} = require('@nestjs/common');
+const { randomUUID } = require('node:crypto');
+const { PostgresService } = require('../database/postgres.service');
+const { one, list, save, member, record } = require('../database/records');
 
 class FavouritesService {
-  constructor(store) {
-    this.store = store;
+  constructor(db) {
+    this.db = db;
   }
 
-  _getUser(userId) {
-    const user = this.store.findUserById(userId);
-    if (!user) throw new NotFoundException('User not found.');
-    return user;
+  async getFavourites(userId, itemId) {
+    const rows = await list(
+      this.db,
+      `SELECT f.menu_item_id, nullif(f.note,'') AS note, f.saved_at, row_to_json(m) AS dish
+      FROM favourites f LEFT JOIN menu_items m ON f.menu_item_id=m.id AND NOT m.is_deleted
+      WHERE user_id=$1 AND ($2::text IS NULL OR menu_item_id=$2) ORDER BY saved_at`,
+      [userId, itemId],
+    );
+    return rows.map(({ dish, ...entry }) => ({ ...entry, menuItem: record(dish) }));
   }
-
-  _liveUserRef(userId) {
-    // Return reference to live user object so mutations persist
-    return this.store.users.find((u) => u.id === userId);
+  async addFavourite(userId, { menuItemId, note }) {
+    try {
+      await one(
+        this.db,
+        `INSERT INTO favourites(user_id,menu_item_id,note)
+        SELECT $1,id,$3 FROM menu_items WHERE id=$2 AND NOT is_deleted RETURNING menu_item_id`,
+        [userId, menuItemId, note || ''],
+      );
+    } catch (e) {
+      if (e.code === '23505') throw new ConflictException('This dish is already in your favourites.');
+      throw e;
+    }
+    return (await this.getFavourites(userId, menuItemId))[0];
   }
-
-  getFavourites(userId) {
-    const user = this._getUser(userId);
-    const faves = user.favourites || [];
-    // Enrich with menu item details
-    return faves.map((f) => {
-      const item = this.store.findMenuItemById(f.menuItemId);
-      return { ...f, menuItem: item || null };
-    });
+  async updateFavouriteNote(userId, id, { note }) {
+    await one(
+      this.db,
+      'UPDATE favourites SET note=coalesce($3,note) WHERE user_id=$1 AND menu_item_id=$2 RETURNING menu_item_id',
+      [userId, id, note],
+    );
+    return (await this.getFavourites(userId, id))[0];
   }
-
-  addFavourite(userId, addDto) {
-    const user = this._getUser(userId);
-    const item = this.store.findMenuItemById(addDto.menuItemId);
-    if (!item) throw new NotFoundException(`Menu item '${addDto.menuItemId}' not found.`);
-
-    const liveUser = this._liveUserRef(userId);
-    const alreadySaved = liveUser.favourites.some((f) => f.menuItemId === addDto.menuItemId);
-    if (alreadySaved) throw new ConflictException('This dish is already in your favourites.');
-
-    const entry = {
-      menuItemId: addDto.menuItemId,
-      note: addDto.note || null,
-      savedAt: new Date().toISOString(),
-    };
-    liveUser.favourites.push(entry);
-    liveUser.updatedAt = new Date().toISOString();
-
-    return { ...entry, menuItem: item };
-  }
-
-  updateFavouriteNote(userId, menuItemId, updateDto) {
-    const liveUser = this._liveUserRef(userId);
-    if (!liveUser) throw new NotFoundException('User not found.');
-
-    const idx = liveUser.favourites.findIndex((f) => f.menuItemId === menuItemId);
-    if (idx === -1) throw new NotFoundException(`'${menuItemId}' is not in your favourites.`);
-
-    liveUser.favourites[idx].note = updateDto.note !== undefined ? updateDto.note : liveUser.favourites[idx].note;
-    liveUser.updatedAt = new Date().toISOString();
-
-    const item = this.store.findMenuItemById(menuItemId);
-    return { ...liveUser.favourites[idx], menuItem: item || null };
-  }
-
-  removeFavourite(userId, menuItemId) {
-    const liveUser = this._liveUserRef(userId);
-    if (!liveUser) throw new NotFoundException('User not found.');
-
-    const idx = liveUser.favourites.findIndex((f) => f.menuItemId === menuItemId);
-    if (idx === -1) throw new NotFoundException(`'${menuItemId}' is not in your favourites.`);
-
-    liveUser.favourites.splice(idx, 1);
-    liveUser.updatedAt = new Date().toISOString();
-
+  async removeFavourite(userId, id) {
+    await one(this.db, 'DELETE FROM favourites WHERE user_id=$1 AND menu_item_id=$2 RETURNING menu_item_id', [
+      userId,
+      id,
+    ]);
     return { message: 'Dish removed from favourites.' };
   }
 }
-
 Injectable()(FavouritesService);
-Reflect.defineMetadata('design:paramtypes', [InMemoryStoreService], FavouritesService);
-
+Reflect.defineMetadata('design:paramtypes', [PostgresService], FavouritesService);
 module.exports = { FavouritesService };

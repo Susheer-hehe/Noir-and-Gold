@@ -2,7 +2,7 @@
 
 const { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } = require('@nestjs/common');
 const { CurrentUser } = require('../common/decorators/current-user.decorator');
-const { OptionalJwtAuthGuard } = require('../common/guards/optional-jwt-auth.guard');
+const { JwtAuthGuard } = require('../common/guards/jwt-auth.guard');
 const { CreateReservationDto, UpdateReservationDto } = require('./dto/reservation.dto');
 const { ReservationsService } = require('./reservations.service');
 
@@ -15,16 +15,16 @@ class ReservationsController {
     return this.reservationsService.create(details, user);
   }
 
-  get(bookingRef) {
-    return this.reservationsService.get(bookingRef);
+  get(bookingRef, user) {
+    return this.reservationsService.get(bookingRef, user);
   }
 
-  update(bookingRef, details) {
-    return this.reservationsService.update(bookingRef, details);
+  update(bookingRef, details, user) {
+    return this.reservationsService.update(bookingRef, details, user);
   }
 
-  cancel(bookingRef) {
-    return this.reservationsService.cancel(bookingRef);
+  cancel(bookingRef, user) {
+    return this.reservationsService.cancel(bookingRef, user);
   }
 }
 
@@ -34,7 +34,14 @@ Reflect.defineMetadata('design:paramtypes', [ReservationsService], ReservationsC
 const prototype = ReservationsController.prototype;
 const createDescriptor = Object.getOwnPropertyDescriptor(prototype, 'create');
 Post()(prototype, 'create', createDescriptor);
-UseGuards(OptionalJwtAuthGuard)(prototype, 'create', createDescriptor);
+UseGuards(JwtAuthGuard)(ReservationsController);
+for (const [method, index] of [
+  ['get', 1],
+  ['update', 2],
+  ['cancel', 1],
+]) {
+  CurrentUser()(prototype, method, index);
+}
 Body()(prototype, 'create', 0);
 CurrentUser()(prototype, 'create', 1);
 Reflect.defineMetadata('design:paramtypes', [CreateReservationDto, Object], prototype, 'create');

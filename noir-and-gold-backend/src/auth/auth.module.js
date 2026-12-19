@@ -10,13 +10,11 @@ const { AuthController }          = require('./auth.controller');
 const { AuthService }             = require('./auth.service');
 const { JwtStrategy }             = require('./jwt.strategy');
 const { UsersModule }             = require('../users/users.module');
-const { StoreModule }             = require('../store/store.module');
 
 class AuthModule {}
 
 Module({
   imports: [
-    StoreModule,
     UsersModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({

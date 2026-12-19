@@ -5,6 +5,7 @@
  */
 
 const {
+  Matches,
   IsString,
   IsNotEmpty,
   IsOptional,
@@ -27,11 +28,16 @@ class CreateEventDto {
 IsIn(PRIVATE_EVENT_VENUES)(CreateEventDto.prototype, 'venue');
 IsNotEmpty()(CreateEventDto.prototype, 'venue');
 
-IsDateString()(CreateEventDto.prototype, 'date');
+Matches(/^\d{4}-\d{2}-\d{2}$/)(CreateEventDto.prototype, 'date');
+IsDateString({strict:true})(CreateEventDto.prototype, 'date');
 IsNotEmpty()(CreateEventDto.prototype, 'date');
 
-IsString()(CreateEventDto.prototype, 'time');
-IsNotEmpty()(CreateEventDto.prototype, 'time');
+Matches(/^(?:[01]\d|2[0-3]):[0-5]\d$/)(CreateEventDto.prototype, 'time');
+IsOptional()(CreateEventDto.prototype, 'time');
+
+IsOptional()(CreateEventDto.prototype, 'notes');
+IsString()(CreateEventDto.prototype, 'notes');
+MaxLength(1000)(CreateEventDto.prototype, 'notes');
 
 IsInt()(CreateEventDto.prototype, 'guestCount');
 Min(1)(CreateEventDto.prototype, 'guestCount');
@@ -41,10 +47,12 @@ IsOptional()(CreateEventDto.prototype, 'eventType');
 IsString()(CreateEventDto.prototype, 'eventType');
 MaxLength(80)(CreateEventDto.prototype, 'eventType');
 
+IsOptional()(CreateEventDto.prototype, 'contactName');
 IsString()(CreateEventDto.prototype, 'contactName');
 IsNotEmpty()(CreateEventDto.prototype, 'contactName');
 MaxLength(100)(CreateEventDto.prototype, 'contactName');
 
+IsOptional()(CreateEventDto.prototype, 'contactEmail');
 IsEmail()(CreateEventDto.prototype, 'contactEmail');
 IsNotEmpty()(CreateEventDto.prototype, 'contactEmail');
 

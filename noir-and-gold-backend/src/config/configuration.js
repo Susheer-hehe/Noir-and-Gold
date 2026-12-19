@@ -10,8 +10,9 @@ module.exports = () => ({
     secret: process.env.JWT_SECRET,
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
-  mongodb: {
-    uri: process.env.MONGODB_URI || null,
+  database: {
+    url: process.env.DATABASE_URL || null,
+    ssl: process.env.DATABASE_SSL === 'true',
   },
   stripe: {
     secretKey: process.env.STRIPE_SECRET_KEY || null,

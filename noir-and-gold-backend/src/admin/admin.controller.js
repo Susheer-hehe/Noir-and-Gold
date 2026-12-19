@@ -52,8 +52,14 @@ const {
   Param,
   Query,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
+  Res,
+  ParseUUIDPipe,
 } = require('@nestjs/common');
 
+const { FileInterceptor } = require('@nestjs/platform-express');
+const { ManualReservationDto, UpdateReservationDto } = require('../reservations/dto/reservation.dto');
 const { JwtAuthGuard } = require('../common/guards/jwt-auth.guard');
 const { RolesGuard } = require('../common/guards/roles.guard');
 const { Roles } = require('../common/decorators/roles.decorator');
@@ -80,8 +86,8 @@ class AdminController {
   }
 
   // ── Tables ──────────────────────────────────────────────────────────────────
-  getTables() {
-    return this.adminService.getAllTables();
+  getTables(query) {
+    return this.adminService.getAllTables(query);
   }
   addTable(body) {
     return this.adminService.addTable(body);
@@ -97,8 +103,8 @@ class AdminController {
   getMenu() {
     return this.adminService.getAllMenuItems();
   }
-  createMenuItem(body) {
-    return this.adminService.createMenuItem(body);
+  createMenuItem(body, image) {
+    return this.adminService.createMenuItem(body, image);
   }
   updateMenuItem(id, body) {
     return this.adminService.updateMenuItem(id, body);
@@ -108,6 +114,18 @@ class AdminController {
   }
 
   // ── Reservations ─────────────────────────────────────────────────────────────
+  createReservation(body) {
+    return this.adminService.createReservation(body);
+  }
+  updateReservation(ref, body, user) {
+    return this.adminService.updateReservation(ref, body, user);
+  }
+  uploadMenuImage(id, file) {
+    return this.adminService.uploadImage('menu', id, file);
+  }
+  uploadBanner(id, file) {
+    return this.adminService.uploadImage('promotion', id, file);
+  }
   getReservations(query) {
     return this.adminService.getAllReservations(query);
   }
@@ -155,14 +173,14 @@ class AdminController {
   }
 
   // ── Reviews ──────────────────────────────────────────────────────────────────
-  getReviews() {
-    return this.adminService.getAllReviews();
+  getReviews(approved) {
+    return this.adminService.getAllReviews(approved);
   }
-  updateReview(id, body) {
-    return this.adminService.updateReview(id, body);
+  updateReview(id, body, user) {
+    return this.adminService.updateReview(id, body, user.userId);
   }
-  removeReview(id) {
-    return this.adminService.removeReview(id);
+  removeReview(id, user) {
+    return this.adminService.removeReview(id, user.userId);
   }
 
   // ── Events ───────────────────────────────────────────────────────────────────
@@ -179,12 +197,16 @@ Controller('admin')(AdminController);
 Reflect.defineMetadata('design:paramtypes', [AdminService], AdminController);
 
 const p = AdminController.prototype;
+const { CurrentUser } = require('../common/decorators/current-user.decorator');
+CurrentUser()(p, 'updateReview', 2);
+CurrentUser()(p, 'removeReview', 1);
 
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 applyGuards(p, 'getDashboard');
 Get('dashboard')(p, 'getDashboard', Object.getOwnPropertyDescriptor(p, 'getDashboard'));
 
 // ── Tables ────────────────────────────────────────────────────────────────────
+Query()(p, 'getTables', 0);
 applyGuards(p, 'getTables');
 Get('tables')(p, 'getTables', Object.getOwnPropertyDescriptor(p, 'getTables'));
 
@@ -208,7 +230,11 @@ Get('menu')(p, 'getMenu', Object.getOwnPropertyDescriptor(p, 'getMenu'));
 applyGuards(p, 'createMenuItem');
 Post('menu')(p, 'createMenuItem', Object.getOwnPropertyDescriptor(p, 'createMenuItem'));
 Body()(p, 'createMenuItem', 0);
-Reflect.defineMetadata('design:paramtypes', [CreateMenuItemDto], p, 'createMenuItem');
+UploadedFile()(p, 'createMenuItem', 1);
+UseInterceptors(FileInterceptor('image', { limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 32 } }))(
+  p, 'createMenuItem', Object.getOwnPropertyDescriptor(p, 'createMenuItem'),
+);
+Reflect.defineMetadata('design:paramtypes', [CreateMenuItemDto, Object], p, 'createMenuItem');
 
 applyGuards(p, 'updateMenuItem');
 Patch('menu/:id')(p, 'updateMenuItem', Object.getOwnPropertyDescriptor(p, 'updateMenuItem'));
@@ -220,12 +246,48 @@ Delete('menu/:id')(p, 'deleteMenuItem', Object.getOwnPropertyDescriptor(p, 'dele
 Param('id')(p, 'deleteMenuItem', 0);
 
 // ── Reservations ──────────────────────────────────────────────────────────────
+applyGuards(p, 'createReservation');
+Post('reservations')(p, 'createReservation', Object.getOwnPropertyDescriptor(p, 'createReservation'));
+Body()(p, 'createReservation', 0);
+Reflect.defineMetadata('design:paramtypes', [ManualReservationDto], p, 'createReservation');
+
+applyGuards(p, 'updateReservation');
+Patch('reservations/:bookingRef')(
+  p,
+  'updateReservation',
+  Object.getOwnPropertyDescriptor(p, 'updateReservation'),
+);
+Param('bookingRef')(p, 'updateReservation', 0);
+Body()(p, 'updateReservation', 1);
+CurrentUser()(p, 'updateReservation', 2);
+Reflect.defineMetadata('design:paramtypes', [String, UpdateReservationDto, Object], p, 'updateReservation');
+
+for (const [method, path] of [
+  ['uploadMenuImage', 'menu/:id/image'],
+  ['uploadBanner', 'promotions/:id/banner'],
+]) {
+  const descriptor = Object.getOwnPropertyDescriptor(p, method);
+  applyGuards(p, method);
+  Post(path)(p, method, descriptor);
+  UseInterceptors(FileInterceptor('image', { limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0 } }))(
+    p,
+    method,
+    descriptor,
+  );
+  Param('id')(p, method, 0);
+  UploadedFile()(p, method, 1);
+}
+
 applyGuards(p, 'getReservations');
 Get('reservations')(p, 'getReservations', Object.getOwnPropertyDescriptor(p, 'getReservations'));
 Query()(p, 'getReservations', 0);
 
 applyGuards(p, 'updateReservationStatus');
-Patch('reservations/:bookingRef/status')(p, 'updateReservationStatus', Object.getOwnPropertyDescriptor(p, 'updateReservationStatus'));
+Patch('reservations/:bookingRef/status')(
+  p,
+  'updateReservationStatus',
+  Object.getOwnPropertyDescriptor(p, 'updateReservationStatus'),
+);
 Param('bookingRef')(p, 'updateReservationStatus', 0);
 Body()(p, 'updateReservationStatus', 1);
 
@@ -270,7 +332,11 @@ Param('id')(p, 'updatePromotion', 0);
 Body()(p, 'updatePromotion', 1);
 
 applyGuards(p, 'archivePromotion');
-Patch('promotions/:id/archive')(p, 'archivePromotion', Object.getOwnPropertyDescriptor(p, 'archivePromotion'));
+Patch('promotions/:id/archive')(
+  p,
+  'archivePromotion',
+  Object.getOwnPropertyDescriptor(p, 'archivePromotion'),
+);
 Param('id')(p, 'archivePromotion', 0);
 
 applyGuards(p, 'deletePromotion');
@@ -279,6 +345,7 @@ Param('id')(p, 'deletePromotion', 0);
 
 // ── Reviews ───────────────────────────────────────────────────────────────────
 applyGuards(p, 'getReviews');
+Query('approved')(p, 'getReviews', 0);
 Get('reviews')(p, 'getReviews', Object.getOwnPropertyDescriptor(p, 'getReviews'));
 
 applyGuards(p, 'updateReview');
@@ -301,4 +368,21 @@ Patch('events/:id/status')(p, 'updateEventStatus', Object.getOwnPropertyDescript
 Param('id')(p, 'updateEventStatus', 0);
 Body()(p, 'updateEventStatus', 1);
 
-module.exports = { AdminController };
+class CatalogImagesController {
+  constructor(adminService) {
+    this.adminService = adminService;
+  }
+  async image(id, response) {
+    const image = await this.adminService.getImage(id);
+    response.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    response.set('X-Content-Type-Options', 'nosniff');
+    response.type(image.mimeType).send(image.content);
+  }
+}
+Controller('images')(CatalogImagesController);
+Reflect.defineMetadata('design:paramtypes', [AdminService], CatalogImagesController);
+const images = CatalogImagesController.prototype;
+Get(':id')(images, 'image', Object.getOwnPropertyDescriptor(images, 'image'));
+Param('id', new ParseUUIDPipe())(images, 'image', 0);
+Res()(images, 'image', 1);
+module.exports = { AdminController, CatalogImagesController };

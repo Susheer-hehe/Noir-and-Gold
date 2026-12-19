@@ -14,8 +14,8 @@ class PromotionsController {
     this.promotionsService = promotionsService;
   }
 
-  findActive() {
-    const promotions = this.promotionsService.findActive();
+  async findActive() {
+    const promotions = await this.promotionsService.findActive();
     return {
       count: promotions.length,
       promotions,

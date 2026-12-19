@@ -4,15 +4,20 @@ const { randomUUID } = require('node:crypto');
 const { BadRequestException, ConflictException, Injectable, NotFoundException } = require('@nestjs/common');
 const { ROLES } = require('../common/constants');
 const { calculateUnitPricing } = require('../common/pricing');
-const { InMemoryStoreService } = require('../store/in-memory-store.service');
+const { PostgresService } = require('../database/postgres.service');
 
+const { member, list } = require('../database/records');
 class OrdersService {
-  constructor(store) {
-    this.store = store;
+  constructor(db) {
+    this.db = db;
   }
 
   create(details, requestUser) {
-    const user = requestUser && this.store.findUserById(requestUser.userId);
+    return this.db.transaction((db) => this.placeOrder(db, details, requestUser));
+  }
+
+  async placeOrder(db, details, requestUser) {
+    const user = await member(db, requestUser);
     if (!user && (!details.guestName || !details.guestEmail)) {
       throw new BadRequestException('Guests must provide guestName and guestEmail.');
     }
@@ -20,8 +25,13 @@ class OrdersService {
     const isMember = user?.role === ROLES.MEMBER;
     let originalTotalCents = 0;
     let savedCents = 0;
+    const dishes = await list(
+      db,
+      'SELECT * FROM menu_items WHERE id=ANY($1::text[]) AND NOT is_deleted FOR SHARE',
+      [details.items.map((item) => item.menuItemId)],
+    );
     const items = details.items.map(({ menuItemId, quantity }) => {
-      const menuItem = this.store.findMenuItemById(menuItemId);
+      const menuItem = dishes.find((dish) => dish.id === menuItemId);
       if (!menuItem) throw new NotFoundException(`Menu item ${menuItemId} not found.`);
       if (!menuItem.isAvailable) throw new ConflictException(`${menuItem.name} is unavailable.`);
 
@@ -72,18 +82,51 @@ class OrdersService {
       updatedAt: now,
     };
 
-    this.store.orders.push(order);
+    if (originalTotalCents > 999999999999) throw new BadRequestException('Order total is too large.');
+    await db.query(
+      `INSERT INTO orders(id,user_id,guest_name,guest_email,dietary_preference,original_total,discount_applied,final_total,created_at,updated_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)`,
+      [
+        order.id,
+        order.userId,
+        order.guestName,
+        order.guestEmail,
+        order.dietaryPreference,
+        order.originalTotal,
+        order.discountApplied,
+        order.finalTotal,
+        now,
+      ],
+    );
+    for (const line of items) {
+      await db.query(
+        `INSERT INTO order_items(order_id,menu_item_id,item_name,quantity,unit_price,discount_percent,original_total,discount_saved,final_total)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [
+          order.id,
+          line.menuItemId,
+          line.name,
+          line.quantity,
+          line.unitPrice,
+          line.discountPercent,
+          line.originalTotal,
+          line.memberDiscountSaved,
+          line.finalTotal,
+        ],
+      );
+    }
     let message = 'Your order is confirmed.';
     if (isMember) {
-      message = savedCents > 0
-        ? `Member privilege applied for ${user.fullName}. You saved $${order.memberDiscountSaved.toFixed(2)}.`
-        : `Welcome back, ${user.fullName}. Your order is confirmed.`;
+      message =
+        savedCents > 0
+          ? `Member privilege applied for ${user.fullName}. You saved $${order.memberDiscountSaved.toFixed(2)}.`
+          : `Welcome back, ${user.fullName}. Your order is confirmed.`;
     }
     return { ...order, message };
   }
 }
 
 Injectable()(OrdersService);
-Reflect.defineMetadata('design:paramtypes', [InMemoryStoreService], OrdersService);
+Reflect.defineMetadata('design:paramtypes', [PostgresService], OrdersService);
 
 module.exports = { OrdersService };

@@ -17,8 +17,12 @@ class PaymentsController {
     this.paymentsService = paymentsService;
   }
 
-  async createIntent(body) {
-    return this.paymentsService.createIntent(body);
+  async createIntent(body, req) {
+    if (!body?.eventId && !body?.eventRef) throw new BadRequestException('Event required.');
+    return this.paymentsService.createIntent(body, req.user);
+  }
+  webhook(req) {
+    return this.paymentsService.webhook(req.rawBody, req.headers['stripe-signature']);
   }
 }
 
@@ -36,5 +40,14 @@ Post('create-intent')(
   Object.getOwnPropertyDescriptor(PaymentsController.prototype, 'createIntent'),
 );
 Body()(PaymentsController.prototype, 'createIntent', 0);
+
+const { Req, HttpCode, BadRequestException } = require('@nestjs/common');
+const p = PaymentsController.prototype;
+Req()(p, 'createIntent', 1);
+HttpCode(200)(p, 'createIntent', Object.getOwnPropertyDescriptor(p, 'createIntent'));
+const handler = Object.getOwnPropertyDescriptor(p, 'webhook');
+Post('webhook')(p, 'webhook', handler);
+HttpCode(200)(p, 'webhook', handler);
+Req()(p, 'webhook', 0);
 
 module.exports = { PaymentsController };

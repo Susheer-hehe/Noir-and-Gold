@@ -8,10 +8,10 @@ const { Injectable, UnauthorizedException } = require('@nestjs/common');
 const { PassportStrategy } = require('@nestjs/passport');
 const { ExtractJwt, Strategy } = require('passport-jwt');
 const { ConfigService } = require('@nestjs/config');
-const { InMemoryStoreService } = require('../store/in-memory-store.service');
+const { UsersRepository } = require('../users/users.repository');
 
 class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(configService, store) {
+  constructor(configService, usersRepository) {
     const secret = configService.get('jwt.secret');
     if (!secret) {
       throw new Error('JWT_SECRET environment variable is not defined.');
@@ -21,14 +21,14 @@ class JwtStrategy extends PassportStrategy(Strategy) {
       ignoreExpiration: false,
       secretOrKey: secret,
     });
-    this.store = store;
+    this.usersRepository = usersRepository;
   }
 
   async validate(payload) {
     if (typeof payload?.sub !== 'string' || !payload.sub || typeof payload.role !== 'string' || !payload.role) {
       throw new UnauthorizedException('Invalid token payload.');
     }
-    const user = this.store.findUserById(payload.sub);
+    const user = await this.usersRepository.findById(payload.sub);
     if (!user) throw new UnauthorizedException('User account is unavailable.');
 
     return {
@@ -39,6 +39,6 @@ class JwtStrategy extends PassportStrategy(Strategy) {
 }
 
 Injectable()(JwtStrategy);
-Reflect.defineMetadata('design:paramtypes', [ConfigService, InMemoryStoreService], JwtStrategy);
+Reflect.defineMetadata('design:paramtypes', [ConfigService, UsersRepository], JwtStrategy);
 
 module.exports = { JwtStrategy };
