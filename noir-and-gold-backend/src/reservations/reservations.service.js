@@ -74,49 +74,51 @@ class ReservationsService {
   }
 
   async create(details, requestUser) {
-    const result = await this.database.transaction(async (client) => {
-      const user = await member(client, requestUser);
-      const guestName = details.name?.trim() || user?.fullName || details.guestName?.trim();
-      if (!guestName)
-        throw new BadRequestException('Guest name required for manual bookings.');
-      const { tableId, date, time, partySize, specialRequests = details.notes ?? '' } = details;
-      const table = await this._checkTable(client, { tableId, date, time, partySize }, null, !user);
-      const bookingRef = `NG-${randomBytes(16).toString('hex').toUpperCase()}`;
-      try {
-        const { rows } = await client.query(
-          `INSERT INTO reservations (id,booking_ref,table_id,user_id,guest_name,guest_email,dietary_preference,zone,reservation_date,reservation_time,party_size,special_requests,source)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10::time,$11,$12,$13) RETURNING *`,
-          [
-            randomUUID(),
-            bookingRef,
-            tableId,
-            user?.id || null,
-            guestName,
-            user?.email || details.guestEmail?.toLowerCase(),
-            user?.dietaryPreference || null,
-            table.zone,
-            date,
-            time,
-            partySize,
-            specialRequests.trim(),
-            user ? 'online' : details.source || 'walk-in',
-          ],
-        );
-        return {
-          ...mapReservation(rows[0]),
-          table: table.number,
-          message: user
-            ? `Welcome back, ${user.fullName}. Your reservation is confirmed.`
-            : 'Your reservation is confirmed.',
-        };
-      } catch (error) {
-        if (error.code === '23505')
-          throw new ConflictException('This table is already reserved for the selected date and time.');
-        throw error;
-      }
-    });
+    const result = await this.database.transaction((client) => this.book(client, details, requestUser));
     await this.mail.sendReservationConfirmation?.(result);
     return result;
+  }
+
+  async book(client, details, requestUser, quote = false) {
+    const user = await member(client, requestUser);
+    const guestName = details.name?.trim() || user?.fullName || details.guestName?.trim();
+    if (!guestName) throw new BadRequestException('Guest name required for manual bookings.');
+    const { tableId, date, time, partySize, specialRequests = details.notes ?? '' } = details;
+    const table = await this._checkTable(client, { tableId, date, time, partySize }, null, !user);
+    if (quote) return Math.round(table.minimumSpend * 20) / 100;
+    const bookingRef = `NG-${randomBytes(16).toString('hex').toUpperCase()}`;
+    try {
+      const { rows } = await client.query(
+        `INSERT INTO reservations (id,booking_ref,table_id,user_id,guest_name,guest_email,dietary_preference,zone,reservation_date,reservation_time,party_size,special_requests,source)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10::time,$11,$12,$13) RETURNING *`,
+        [
+          randomUUID(),
+          bookingRef,
+          tableId,
+          user?.id || null,
+          guestName,
+          user?.email || details.guestEmail?.toLowerCase(),
+          user?.dietaryPreference || null,
+          table.zone,
+          date,
+          time,
+          partySize,
+          specialRequests.trim(),
+          user ? 'online' : details.source || 'walk-in',
+        ],
+      );
+      return {
+        ...mapReservation(rows[0]),
+        table: table.number,
+        message: user
+          ? `Welcome back, ${user.fullName}. Your reservation is confirmed.`
+          : 'Your reservation is confirmed.',
+      };
+    } catch (error) {
+      if (error.code === '23505')
+        throw new ConflictException('This table is already reserved for the selected date and time.');
+      throw error;
+    }
   }
 
   checkOwner(reservation, user) {

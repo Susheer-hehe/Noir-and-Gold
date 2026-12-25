@@ -306,7 +306,7 @@ class AdminService {
     return { message: 'Review removed.' };
   }
   getAllEvents(filters) {
-    return this.events.findAll({ role: 'admin' }, filters);
+    return this.events.findAll({ role: 'admin' }, filters, true);
   }
   updateEventStatus(id, status) {
     return this.events.updateStatus(id, status);

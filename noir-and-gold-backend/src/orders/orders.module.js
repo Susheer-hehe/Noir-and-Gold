@@ -11,6 +11,7 @@ Module({
   imports: [DatabaseModule],
   controllers: [OrdersController],
   providers: [OrdersService],
+  exports: [OrdersService],
 })(OrdersModule);
 
 module.exports = { OrdersModule };

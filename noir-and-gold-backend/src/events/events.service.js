@@ -24,7 +24,7 @@ function shape({ preferredDate, preferredTime, cateringNotes, paymentStatus, ...
   };
 }
 function authorize(event, user) {
-  if (!user || (user.role !== 'admin' && event.userId !== user.userId))
+  if (!user || (event.userId !== user.userId))
     throw new ForbiddenException('Access denied.');
 }
 
@@ -71,14 +71,14 @@ class EventsService {
         'Your private event request has been received.',
     };
   }
-  async findAll(user, { status, venue } = {}) {
+  async findAll(user, { status, venue } = {}, management = false) {
     if (!user) return [];
     return (
       await list(
         this.db,
         `SELECT * FROM event_requests WHERE NOT is_deleted AND ($1 OR user_id=$2)
       AND ($3::text IS NULL OR status=$3) AND ($4::text IS NULL OR venue=$4) ORDER BY created_at`,
-        [user.role === 'admin', user.userId, status, venue],
+        [management && user.role === 'admin', user.userId, status, venue],
       )
     ).map(shape);
   }
@@ -86,7 +86,7 @@ class EventsService {
     const event = shape(
       await one(this.db, 'SELECT * FROM event_requests WHERE id=$1 AND NOT is_deleted', [id]),
     );
-    authorize(event, user);
+    if (user?.role !== 'admin') authorize(event, user);
     return event;
   }
   async findByRef(ref) {
@@ -95,17 +95,20 @@ class EventsService {
     );
   }
   updateStatus(id, status) {
-    if (!['approved', 'confirmed', 'declined', 'withdrawn', 'pending'].includes(status))
+    if (!['approved', 'confirmed', 'declined'].includes(status))
       throw new BadRequestException('Invalid event status.');
-    return this.update(id, { status }, { role: 'admin' });
+    return this.update(id, { status }, { role: 'admin' }, false, true);
   }
-  async update(id, changes, user, cancel = false) {
+  async update(id, changes, user, cancel = false, management = false) {
     const { event, changed } = await this.db.transaction(async (db) => {
       const old = shape(
         await one(db, 'SELECT * FROM event_requests WHERE id=$1 AND NOT is_deleted FOR UPDATE', [id]),
       );
-      authorize(old, user);
-      if (!cancel && user.role !== 'admin') {
+      if (management) {
+        if (user.role !== 'admin') throw new ForbiddenException();
+        if (old.status !== 'pending') throw new ConflictException('This request was already reviewed.');
+      } else authorize(old, user);
+      if (!cancel && !management) {
         if (changes.status !== undefined) throw new ForbiddenException('Only admins can change status.');
         if (old.status !== 'pending') throw new BadRequestException('Only pending events can be edited.');
       }
@@ -142,7 +145,6 @@ class EventsService {
           [id, venue, date, time, status, guestCount, eventType, specialRequests],
         ),
       );
-      if (changed && status === 'approved') await this.payments.ensureIntent(db, event);
       return { event, changed };
     });
     if (changed && event.contactEmail) {
@@ -152,7 +154,7 @@ class EventsService {
     return event;
   }
   async cancel(id, user) {
-    const status = user?.role === 'admin' ? 'declined' : 'withdrawn';
+    const status = 'withdrawn';
     const event = await this.update(id, { status }, user, true);
 
     return { message: `Event ${event.eventRef} has been ${status}.` };

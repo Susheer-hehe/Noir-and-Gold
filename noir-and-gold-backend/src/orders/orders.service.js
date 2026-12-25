@@ -16,7 +16,7 @@ class OrdersService {
     return this.db.transaction((db) => this.placeOrder(db, details, requestUser));
   }
 
-  async placeOrder(db, details, requestUser) {
+  async placeOrder(db, details, requestUser, quote = false) {
     const user = await member(db, requestUser);
     if (!user && (!details.guestName || !details.guestEmail)) {
       throw new BadRequestException('Guests must provide guestName and guestEmail.');
@@ -83,6 +83,7 @@ class OrdersService {
     };
 
     if (originalTotalCents > 999999999999) throw new BadRequestException('Order total is too large.');
+    if (quote) return order.finalTotal;
     await db.query(
       `INSERT INTO orders(id,user_id,guest_name,guest_email,dietary_preference,original_total,discount_applied,final_total,created_at,updated_at)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)`,

@@ -10,11 +10,25 @@ const { PostgresService } = require('../database/postgres.service');
 const { MailService } = require('../mail/mail.service');
 const { one } = require('../database/records');
 
+const { OrdersService } = require('../orders/orders.service');
+const { ReservationsService } = require('../reservations/reservations.service');
+const { checkout, settle } = require('./checkout');
+
 class PaymentsService {
-  constructor(db, mail) {
+  constructor(db, mail, orders, reservations) {
+    this.orders = orders;
+    this.reservations = reservations;
     this.db = db;
     this.mail = mail;
+    if (process.env.SAFEPAY_ENVIRONMENT) {
+      const { Safepay } = require('./safepay');
+      this.safepay = new Safepay(this);
+    }
     this._stripe = process.env.STRIPE_SECRET_KEY;
+  }
+
+  checkout(id, user, statusOnly) {
+    return checkout(this, id, user, statusOnly);
   }
 
   async stripe(path, fields, key) {
@@ -29,8 +43,15 @@ class PaymentsService {
         body: fields ? new URLSearchParams(fields) : undefined,
       });
       if (res.ok) return await res.json();
-    } catch {}
-    throw new ServiceUnavailableException('Stripe request failed. Please retry.');
+      if (res.status === 401)
+        throw new ServiceUnavailableException('Stripe authentication failed. Check the server key.');
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) throw error;
+      throw new ServiceUnavailableException(
+        'The server cannot reach Stripe. Check its internet connection and retry.',
+      );
+    }
+    throw new ServiceUnavailableException('Stripe declined the request. Check your payment settings.');
   }
 
   createIntent({ eventId, eventRef }, user) {
@@ -41,10 +62,7 @@ class PaymentsService {
         (id::text=$1 OR event_ref=$2) FOR UPDATE`,
         [eventId, eventRef],
       );
-      if (
-        user?.role !== 'admin' &&
-        (event.userId ? user?.userId !== event.userId : event.eventRef !== eventRef)
-      )
+      if (event.userId ? user?.userId !== event.userId : event.eventRef !== eventRef)
         throw new ForbiddenException();
       if (event.status !== 'approved') throw new BadRequestException('Admin approval required.');
       return this.ensureIntent(db, event);
@@ -53,27 +71,45 @@ class PaymentsService {
 
   async ensureIntent(db, event) {
     if (event.paymentStatus !== 'pending') throw new BadRequestException('Deposit already processed.');
-    const live = Boolean(this._stripe);
-    if ((live && !process.env.STRIPE_WEBHOOK_SECRET) || (!live && process.env.NODE_ENV === 'production'))
-      throw new ServiceUnavailableException('Configure Stripe and the webhook secret.');
+    if (this.safepay) return this.safepay.start(db, event, true);
+    const configured = Boolean(this._stripe);
+    const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY;
+    const mode = this._stripe?.match(/^(?:sk|rk)_(test|live)_/)?.[1];
+    if (
+      configured &&
+      (!mode ||
+        !publishableKey?.startsWith('pk_' + mode + '_') ||
+        !process.env.STRIPE_WEBHOOK_SECRET?.startsWith('whsec_'))
+    )
+      throw new ServiceUnavailableException('Stripe requires matching keys and a webhook signing secret.');
+    if (!configured && process.env.NODE_ENV === 'production')
+      throw new ServiceUnavailableException('Stripe is unconfigured.');
     const { rows } = await db.query(
       `SELECT provider_intent_id FROM payments WHERE event_id=$1
       AND status='pending' AND (left(provider_intent_id,8)='pi_mock_')=$2 ORDER BY created_at DESC LIMIT 1`,
-      [event.id, !live],
+      [event.id, !configured],
     );
     const prior = rows[0]?.provider_intent_id;
     const amount = Math.round(event.depositAmount * 100);
     let intent;
-    if (live) {
+    if (configured) {
       intent = prior
         ? await this.stripe('payment_intents/' + encodeURIComponent(prior))
         : await this.stripe(
             'payment_intents',
-            { amount, currency: 'usd', 'metadata[eventId]': event.id },
+            { amount, currency: 'usd', 'payment_method_types[]': 'card', 'metadata[eventId]': event.id },
             'deposit-' + event.id,
           );
-      if (intent.amount !== amount || intent.currency !== 'usd' || !intent.client_secret)
+      if (
+        intent.amount !== amount ||
+        intent.currency !== 'usd' ||
+        !intent.client_secret ||
+        intent.metadata?.eventId !== event.id ||
+        intent.livemode !== (mode === 'live')
+      )
         throw new BadRequestException('Deposit mismatch.');
+      if (!['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(intent.status))
+        throw new BadRequestException('Payment already submitted or closed. Refresh Events for its status.');
     } else {
       const id = prior || 'pi_mock_' + randomUUID();
       intent = { id, client_secret: id + '_secret_mock' };
@@ -90,7 +126,8 @@ class PaymentsService {
       amount: event.depositAmount,
       currency: 'usd',
       eventRef: event.eventRef,
-      mode: live ? 'live' : 'mock',
+      mode: mode || 'mock',
+      publishableKey: configured ? publishableKey : undefined,
     };
   }
 
@@ -99,6 +136,10 @@ class PaymentsService {
       eventId,
     ]);
     if (payment.refundId) return;
+    if (payment.providerIntentId.startsWith('track_'))
+      throw new BadRequestException(
+        'Contact the restaurant for a Safepay refund before withdrawing this event.',
+      );
     const refund = await this.stripe(
       'refunds',
       { payment_intent: payment.providerIntentId },
@@ -144,6 +185,8 @@ class PaymentsService {
         [id],
       );
       if (!inserted.rowCount) return;
+      const checkout = await settle(this, db, type, obj);
+      if (checkout) return checkout;
       const {
         rows: [row],
       } = await db.query(
@@ -185,10 +228,15 @@ class PaymentsService {
       }
       return { row, status };
     });
-    if (receipt) this.mail.sendReceipt(receipt.row, receipt.status);
+    if (receipt?.booking) await this.mail.sendReservationConfirmation?.(receipt.booking);
+    if (receipt?.row) this.mail.sendReceipt(receipt.row, receipt.status);
     return { received: true };
   }
 }
 Injectable()(PaymentsService);
-Reflect.defineMetadata('design:paramtypes', [PostgresService, MailService], PaymentsService);
+Reflect.defineMetadata(
+  'design:paramtypes',
+  [PostgresService, MailService, OrdersService, ReservationsService],
+  PaymentsService,
+);
 module.exports = { PaymentsService };

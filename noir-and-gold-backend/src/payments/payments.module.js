@@ -8,7 +8,12 @@ const { PaymentsService } = require('./payments.service');
 class PaymentsModule {}
 
 Module({
-  imports: [require("../mail/mail.module").MailModule, DatabaseModule],
+  imports: [
+    require('../orders/orders.module').OrdersModule,
+    require('../reservations/reservations.module').ReservationsModule,
+    require('../mail/mail.module').MailModule,
+    DatabaseModule,
+  ],
   controllers: [PaymentsController],
   providers: [PaymentsService],
   exports: [PaymentsService],

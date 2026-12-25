@@ -33,6 +33,8 @@ describe('NOIR & GOLD API (e2e)', () => {
   }
 
   beforeAll(async () => {
+    process.env.SAFEPAY_ENVIRONMENT = '';
+    process.env.STRIPE_SECRET_KEY = '';
     process.env.JWT_SECRET = process.env.JWT_SECRET || 'e2e-test-secret-key';
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
@@ -429,7 +431,10 @@ describe('NOIR & GOLD API (e2e)', () => {
       await api.patch('/api/admin/events/'+event.id+'/status').auth(adminToken,bearer)
         .send({status:'approved'}).expect(400);
       await api.patch('/api/events/'+event.id).auth(adminToken,bearer)
-        .send({status:'approved',time}).expect(200);
+        .send({status:'approved',time}).expect(403);
+      await api.patch('/api/events/'+event.id).auth(token,bearer).send({time}).expect(200);
+      await api.patch('/api/admin/events/'+event.id+'/status').auth(adminToken,bearer)
+        .send({status:'approved'}).expect(200);
     });
 
     it('prevents table reservations and private events from sharing a confirmed slot', async () => {
@@ -464,14 +469,14 @@ describe('NOIR & GOLD API (e2e)', () => {
       const confirm = { status: 'confirmed' };
 
       await api.patch(eventRoute).auth(memberToken, bearer).send(confirm).expect(403);
-      await api.patch(eventRoute).auth(adminToken, bearer).send(confirm).expect(409);
+      await api.patch(eventRoute).auth(adminToken, bearer).send(confirm).expect(403);
       await api.patch(statusRoute).auth(adminToken, bearer).send(confirm).expect(409);
       await api
         .delete('/api/reservations/' + reservation.bookingRef)
         .auth(memberToken, bearer)
         .expect(200);
       expect((await api.patch(statusRoute).auth(adminToken, bearer).send(confirm).expect(200)).body.status).toBe('approved');
-      await api.patch(eventRoute).auth(adminToken, bearer).send({ time: '20:00' }).expect(409);
+      await api.patch(eventRoute).auth(adminToken, bearer).send({ time: '20:00' }).expect(403);
       await api
         .patch('/api/reservations/' + otherReservation.bookingRef)
         .auth(memberToken, bearer)
@@ -483,11 +488,14 @@ describe('NOIR & GOLD API (e2e)', () => {
         updatedTables.filter((entry) => entry.zone === venue).every((entry) => entry.status === 'reserved'),
       ).toBe(true);
       await api.post('/api/reservations').auth(memberToken, bearer).send(booking).expect(409);
-      await api.patch(statusRoute).auth(adminToken, bearer).send({ status: 'declined' }).expect(200);
+      await api.patch(statusRoute).auth(adminToken, bearer).send({ status: 'declined' }).expect(409);
+      await api.delete(eventRoute).auth(adminToken, bearer).expect(403);
+      await api.delete(eventRoute).auth(memberToken, bearer).expect(200);
       await api.post('/api/reservations').auth(memberToken, bearer).send(booking).expect(201);
     });
 
     it('clears a deleted member’s contact details from private events', async () => {
+      app.get(MailService).sendEventCancellation.mockClear();
       const memberToken = await registerMember('team-privacy@example.com');
       const { body: event } = await api
         .post('/api/events')
@@ -517,7 +525,7 @@ describe('NOIR & GOLD API (e2e)', () => {
       await api
         .delete('/api/events/' + event.id)
         .auth(adminToken, bearer)
-        .expect(200);
+        .expect(403);
       expect(app.get(MailService).sendEventCancellation).not.toHaveBeenCalled();
     });
 

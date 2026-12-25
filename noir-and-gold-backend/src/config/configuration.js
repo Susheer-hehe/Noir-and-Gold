@@ -15,6 +15,7 @@ module.exports = () => ({
     ssl: process.env.DATABASE_SSL === 'true',
   },
   stripe: {
+    publishableKey: process.env.STRIPE_PUBLISHABLE_KEY || null,
     secretKey: process.env.STRIPE_SECRET_KEY || null,
     webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || null,
   },

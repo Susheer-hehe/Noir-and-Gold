@@ -20,6 +20,7 @@ async function main() {
       ADMIN_PASSWORD: password,
       NODE_ENV: 'test',
       SEED_DEMO_USERS: 'false',
+      SAFEPAY_ENVIRONMENT: '',
       STRIPE_SECRET_KEY: '',
       SENDGRID_API_KEY: '',
       JWT_SECRET: randomBytes(32).toString('hex'),
@@ -36,7 +37,7 @@ async function main() {
         body: body && JSON.stringify(body),
       });
       const json = await res.json();
-      const label = method + ' ' + path.split('?')[0].replace(/NG-[0-9A-F]+/g, ':bookingRef');
+      const label = method + ' ' + path.split('?')[0].replace(/events\/[a-f0-9-]{36}/g,'events/:id').replace(/NG-[0-9A-F]+/g, ':bookingRef');
       if (expected) {
         assert.equal(res.status, expected, label);
         return;
@@ -122,16 +123,115 @@ async function main() {
     const event = await post('events', { venue: 'Skyline Terrace', date, time, guestCount: 10 });
     await get('events');
     await get('events/' + event.id);
+    await call('PATCH', 'events/' + event.id, { guestCount: 12 }, admin, 403);
+    await call('DELETE', 'events/' + event.id, undefined, admin, 403);
+    await call('PATCH', 'admin/events/' + event.id + '/status', { status: 'withdrawn' }, admin, 400);
     await patch('events/' + event.id, { guestCount: 12 });
     await patch('admin/events/' + event.id + '/status', { status: 'confirmed' });
     const intent = await post('payments/create-intent', { eventId: event.id });
     assert.equal(intent.mode, 'mock');
     assert.equal(intent.amount, 1440);
     await del('events/' + event.id);
+    // Exercise real HTTP, signature validation and PostgreSQL with only Stripe's network boundary stubbed.
+    const { PaymentsService } = require('../src/payments/payments.service');
+    const payments = app.get(PaymentsService);
+    process.env.STRIPE_SECRET_KEY = payments._stripe = 'sk_test_fixture';
+    process.env.STRIPE_PUBLISHABLE_KEY = 'pk_test_fixture';
+    process.env.STRIPE_WEBHOOK_SECRET = 'whsec_fixture';
+    const intents = new Map();
+    payments.stripe = async (path, body) => {
+      if (path === 'refunds') return { status: 'succeeded' };
+      if (!body) return intents.get(path.split('/')[1]);
+      const result = { id: 'pi_' + intents.size, status: 'requires_payment_method', amount: body.amount,
+        metadata: { checkoutId: body['metadata[checkoutId]'] }, currency: 'usd',
+        livemode: false, client_secret: 'mocked_secret' };
+      intents.set(result.id, result);
+      return result;
+    };
+    async function complete(draft, expected) {
+      const { checkoutId } = draft;
+      const path = 'payments/create-intent';
+      const prepared = await post(path, { checkoutId });
+      assert.equal(prepared.amount, expected);
+      const again = await post(path, { checkoutId });
+      assert.equal(again.status, 'pending');
+      const intent = [...intents.values()].find(v => v.metadata.checkoutId === checkoutId);
+      assert.equal(intent.amount, Math.round(expected * 100));
+      const payload = JSON.stringify({id:'evt_' + checkoutId, type:'payment_intent.succeeded',
+        data:{object:{...intent,amount_received:intent.amount}}});
+      const ts = Math.floor(Date.now()/1000);
+      const sig = require('node:crypto').createHmac('sha256','whsec_fixture').update(ts+'.'+payload).digest('hex');
+      for (let i=0;i<2;i++) {
+        const response = await fetch(base+'payments/webhook', {method:'POST',body:payload,
+          headers:{'content-type':'application/json','stripe-signature':'t='+ts+',v1='+sig}});
+        assert.equal(response.status,200,await response.text());
+      }
+      return post(path, {checkoutId,statusOnly:true});
+    }
+    const slot = {...booking, time:'20:15'};
+    const draft = await post('reservations', slot);
+    const competitor = await post('reservations', slot);
+    const basket = await post('orders', {items:[{menuItemId,quantity:2}]});
+    const before = await get('users/bookings');
+    assert.equal(before.orders.length,1);
+    assert.equal(before.reservations.some(r=>r.time===slot.time),false);
+    const amount = Math.round(tables[0].minimumSpend*20)/100;
+    assert.equal((await complete(draft,amount)).status,'paid');
+    assert.equal((await complete(competitor,amount)).status,'refunded');
+    assert.equal((await complete(basket,47.6)).status,'paid');
+    const after = await get('users/bookings');
+    assert.equal(after.orders.length,2);
+    assert.equal(after.reservations.length,before.reservations.length+1);
+    console.log('Checkout, webhook replay, conflict refund and admin permissions passed.');
+    const { Safepay } = require('../src/payments/safepay');
+    payments.safepay = new Safepay(payments, { SAFEPAY_ENVIRONMENT:'sandbox', SAFEPAY_API_KEY:'sec_fixture',
+      SAFEPAY_SECRET_KEY:'private_fixture', SAFEPAY_WEBHOOK_SECRET:'webhook_fixture' });
+    const trackers = new Map();
+    payments.safepay.request = async (path,body) => {
+      if (path === '/client/passport/v1/token') return 'short_lived';
+      if (path === '/order/payments/v3/') {
+        const tracker = {token:'track_' + trackers.size, state:'TRACKER_STARTED',client:body.merchant_api_key,
+          environment:'sandbox',mode:body.mode,purchase_totals:{quote_amount:{currency:body.currency,amount:body.amount}}};
+        trackers.set(tracker.token,tracker);
+        return {tracker};
+      }
+      return {tracker:trackers.get(path.split('/').pop())};
+    };
+    const event2 = await post('events',{venue:'Skyline Terrace',date,time:'21:30',guestCount:10});
+    await patch('admin/events/'+event2.id+'/status',{status:'approved'});
+    const dinner = await post('reservations',{...booking,time:'21:00'});
+    const meal = await post('orders',{items:[{menuItemId,quantity:2}]});
+    for (const input of [{checkoutId:dinner.checkoutId},{checkoutId:meal.checkoutId},{eventId:event2.id}]) {
+      const intent = await post('payments/create-intent',input);
+      assert.equal(intent.provider,'safepay');
+      assert.equal(new URL(intent.checkoutUrl).hostname,'sandbox.api.getsafepay.com');
+      assert.equal((await post('payments/create-intent',input)).tracker,intent.tracker);
+      const tracker = trackers.get(intent.tracker);
+      assert.equal(tracker.purchase_totals.quote_amount.amount,Math.round(intent.amount*100));
+      const payload = JSON.stringify({data:{tracker:intent.tracker,state:'TRACKER_ENDED'}});
+      const sig = require('node:crypto').createHmac('sha512','webhook_fixture').update(payload).digest('hex');
+      const deliver = signature => fetch(base+'payments/safepay/webhook',{method:'POST',body:payload,
+        headers:{'content-type':'application/json','x-sfpy-signature':signature}});
+      assert.equal((await deliver('bad')).status,400);
+      assert.equal((await deliver(sig)).status,200);
+      tracker.state='TRACKER_ENDED';
+      tracker.purchase_totals.quote_amount.amount++;
+      assert.equal((await deliver(sig)).status,400);
+      tracker.purchase_totals.quote_amount.amount--;
+      if (input.eventId) assert.equal((await deliver(sig)).status,200);
+      await post('payments/safepay/check',input);
+      assert.equal((await deliver(sig)).status,200);
+      if (input.checkoutId) assert.equal((await post('payments/create-intent',{...input,statusOnly:true})).status,'paid');
+      else assert.equal((await get('events/'+event2.id)).status,'confirmed');
+    }
+    const finalHistory = await get('users/bookings');
+    assert.equal(finalHistory.orders.length,after.orders.length+1);
+    assert.equal(finalHistory.reservations.length,after.reservations.length+1);
+    console.log('Safepay sandbox simulation passed.');
     await del('users/profile');
     await call('GET', 'auth/me', undefined, token, 401);
-    assert.equal(checked.size, 57);
-    console.log('Passed 57 HTTP routes and 401, 403, 409 checks.');
+    assert.equal(checked.size, 58);
+    console.log('Passed 58 HTTP routes and 401, 403, 409 checks.');
   } finally {
     await app?.close();
     await db.query('DROP SCHEMA ' + schema + ' CASCADE');
