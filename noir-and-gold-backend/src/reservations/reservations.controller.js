@@ -1,6 +1,7 @@
 'use strict';
 
 const { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } = require('@nestjs/common');
+const { beginCheckout } = require('../payments/checkout');
 const { CurrentUser } = require('../common/decorators/current-user.decorator');
 const { JwtAuthGuard } = require('../common/guards/jwt-auth.guard');
 const { CreateReservationDto, UpdateReservationDto } = require('./dto/reservation.dto');
@@ -12,7 +13,10 @@ class ReservationsController {
   }
 
   create(details, user) {
-    return this.reservationsService.create(details, user);
+    const service = this.reservationsService;
+    if (process.env.NODE_ENV === 'test' && !process.env.STRIPE_SECRET_KEY) return service.create(details, user);
+    return beginCheckout(service.database, 'reservations', details, user,
+      client => service.book(client, details, user, true));
   }
 
   get(bookingRef, user) {

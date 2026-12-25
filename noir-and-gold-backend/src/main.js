@@ -5,6 +5,7 @@ require('reflect-metadata');
 const { NestFactory }    = require('@nestjs/core');
 const { ValidationPipe } = require('@nestjs/common');
 const helmet             = require('helmet');
+const path               = require('node:path');
 
 const { AppModule }            = require('./app.module');
 const { HttpExceptionFilter }  = require('./common/filters/http-exception.filter');
@@ -21,7 +22,17 @@ async function bootstrap(port = parseInt(process.env.PORT, 10) || 3000, host = p
   app.use(logHttpRequest);
 
   // ── Security headers (helmet v7 exports the middleware directly) ──────────
-  app.use(helmet());
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        scriptSrc: ["'self'", 'https://js.stripe.com', 'https://*.js.stripe.com'],
+        frameSrc: ["'self'", 'https://js.stripe.com', 'https://*.js.stripe.com', 'https://hooks.stripe.com'],
+        connectSrc: ["'self'", 'https://api.stripe.com'],
+      },
+    },
+  }));
+  // Serve only built public assets, never the project or its environment files.
+  app.useStaticAssets(path.resolve(__dirname, '../../noir-and-gold-frontend/dist'));
 
   // ── CORS ──────────────────────────────────────────────────────────────────
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';

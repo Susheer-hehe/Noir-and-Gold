@@ -1,0 +1,18 @@
+{
+  "name": "noir-and-gold-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.cjs",
+    "watch": "node build.cjs --watch",
+    "test": "node --test test/seats.test.cjs test/session.test.cjs"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "lucide-react": "^1.94.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.0"
+  }
+}

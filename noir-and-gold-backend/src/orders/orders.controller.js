@@ -1,6 +1,7 @@
 'use strict';
 
 const { Body, Controller, Post, UseGuards } = require('@nestjs/common');
+const { beginCheckout } = require('../payments/checkout');
 const { CurrentUser } = require('../common/decorators/current-user.decorator');
 const { OptionalJwtAuthGuard } = require('../common/guards/optional-jwt-auth.guard');
 const { CreateOrderDto } = require('./dto/create-order.dto');
@@ -12,7 +13,10 @@ class OrdersController {
   }
 
   create(details, user) {
-    return this.ordersService.create(details, user);
+    const service = this.ordersService;
+    if (process.env.NODE_ENV === 'test' && !process.env.STRIPE_SECRET_KEY) return service.create(details, user);
+    return beginCheckout(service.db, 'orders', details, user,
+      client => service.placeOrder(client, details, user, true));
   }
 }
 
