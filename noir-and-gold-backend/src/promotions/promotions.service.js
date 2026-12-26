@@ -1,14 +1,8 @@
 'use strict';
-const {
-  Injectable,
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-  ForbiddenException,
-} = require('@nestjs/common');
+const { Injectable, NotFoundException } = require('@nestjs/common');
 const { randomUUID } = require('node:crypto');
-const { PostgresService } = require('../database/postgres.service');
-const { one, list, save, member, record } = require('../database/records');
+const { PrismaService } = require('../database/prisma.service');
+const { one, list, save } = require('../database/records');
 
 class PromotionsService {
   constructor(db) {
@@ -16,17 +10,19 @@ class PromotionsService {
   }
 
   findActive() {
+    const today = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date()));
     return list(
-      this.db,
-      `SELECT * FROM promotions WHERE NOT is_archived AND
-      (now() AT TIME ZONE 'Asia/Karachi')::date BETWEEN start_date AND end_date ORDER BY start_date`,
+      this.db.promotions.findMany({
+        where: { is_archived: false, start_date: { lte: today }, end_date: { gte: today } },
+        orderBy: { start_date: 'asc' },
+      }),
     );
   }
   findAll() {
-    return list(this.db, 'SELECT * FROM promotions ORDER BY created_at');
+    return list(this.db.promotions.findMany({ orderBy: { created_at: 'asc' } }));
   }
   findById(id) {
-    return one(this.db, 'SELECT * FROM promotions WHERE id=$1', [id]);
+    return one(this.db.promotions.findUnique({ where: { id } }));
   }
   create(data) {
     return save(this.db, 'promotions', { ...data, id: randomUUID(), title: data.title.trim() });
@@ -38,10 +34,11 @@ class PromotionsService {
     return this.update(id, { isArchived: true });
   }
   async delete(id) {
-    await one(this.db, 'DELETE FROM promotions WHERE id=$1 RETURNING id', [id]);
+    if (!(await this.db.promotions.deleteMany({ where: { id } })).count)
+      throw new NotFoundException('Promotion not found.');
     return { message: `Promotion ${id} deleted.` };
   }
 }
 Injectable()(PromotionsService);
-Reflect.defineMetadata('design:paramtypes', [PostgresService], PromotionsService);
+Reflect.defineMetadata('design:paramtypes', [PrismaService], PromotionsService);
 module.exports = { PromotionsService };

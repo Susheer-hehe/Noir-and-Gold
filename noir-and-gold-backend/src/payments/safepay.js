@@ -1,4 +1,5 @@
 'use strict';
+const { pendingIntent, lockPayment } = require('./payment-store');
 
 const { createHmac, timingSafeEqual, randomUUID } = require('node:crypto');
 const { BadRequestException, ServiceUnavailableException, ConflictException } = require('@nestjs/common');
@@ -51,11 +52,7 @@ class Safepay {
     const amount = event ? Math.round(row.depositAmount * 100) : row.cents;
     let token = row.intentId;
     if (event) {
-      const { rows } = await db.query(
-        "SELECT provider_intent_id FROM payments WHERE event_id=$1 AND status='pending' AND left(provider_intent_id,8)<>'pi_mock_' ORDER BY created_at DESC LIMIT 1",
-        [row.id],
-      );
-      token = rows[0]?.provider_intent_id;
+      token = await pendingIntent(db, row.id);
     }
     if (token && !validToken(token))
       throw new ConflictException('This payment was started with another gateway.');
@@ -72,11 +69,16 @@ class Safepay {
       if (!validToken(token))
         throw new ServiceUnavailableException('Safepay did not return a payment tracker.');
       if (event)
-        await db.query(
-          "INSERT INTO payments(id,event_id,provider_intent_id,amount,status) VALUES ($1,$2,$3,$4,'pending')",
-          [randomUUID(), row.id, token, row.depositAmount],
-        );
-      else await db.query('UPDATE online_checkouts SET intent_id=$2 WHERE id=$1', [row.id, token]);
+        await db.payments.create({
+          data: {
+            id: randomUUID(),
+            event_id: row.id,
+            provider_intent_id: token,
+            amount: row.depositAmount,
+            status: 'pending',
+          },
+        });
+      else await db.online_checkouts.update({ where: { id: row.id }, data: { intent_id: token } });
     }
     const passport = await this.request('/client/passport/v1/token', {});
     if (typeof passport !== 'string')
@@ -131,23 +133,19 @@ class Safepay {
     const quote = tracker.purchase_totals?.quote_amount;
     const refunded = tracker.state === 'TRACKER_REFUNDED';
     const service = this.service;
-    const receipt = await service.db.transaction(async (db) => {
-      const {
-        rows: [cart],
-      } = await db.query('SELECT * FROM online_checkouts WHERE intent_id=$1 FOR UPDATE', [token]);
+    const receipt = await service.db.$transaction(async (db) => {
+      const [cart] = await db.$queryRaw`SELECT * FROM online_checkouts WHERE intent_id=${token} FOR UPDATE`;
       if (cart) {
         checkAmount(quote, cart.cents);
         if (refunded)
-          await db.query("UPDATE online_checkouts SET status='refunded',details='{}' WHERE id=$1", [cart.id]);
+          await db.online_checkouts.update({
+            where: { id: cart.id },
+            data: { status: 'refunded', details: {} },
+          });
         else if (cart.status === 'pending') return fulfill(service, db, cart, async () => 'refund_required');
         return;
       }
-      const {
-        rows: [event],
-      } = await db.query(
-        'SELECT e.*,p.id AS payment_id,p.amount,p.status AS state FROM payments p JOIN event_requests e ON p.event_id=e.id WHERE p.provider_intent_id=$1 FOR UPDATE OF e,p',
-        [token],
-      );
+      const event = await lockPayment(db, token);
       if (!event || event.state === 'refunded' || (!refunded && event.state !== 'pending')) return;
       checkAmount(quote, Math.round(Number(event.amount) * 100));
       const status = refunded ? 'refunded' : 'paid';
@@ -157,7 +155,7 @@ class Safepay {
         return { row: event, status: 'refund required' };
       }
       if (!refunded) {
-        await db.query("UPDATE event_requests SET status='confirmed' WHERE id=$1", [event.id]);
+        await db.event_requests.update({ where: { id: event.id }, data: { status: 'confirmed' } });
         event.status = 'confirmed';
       }
       return { row: event, status };

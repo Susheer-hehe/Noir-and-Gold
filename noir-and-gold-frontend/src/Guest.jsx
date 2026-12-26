@@ -15,6 +15,7 @@ import {
 import { zones, id, money } from "./api";
 import {
   Heart,
+  LoaderCircle,
   Plus,
   Minus,
   Trash2,
@@ -129,17 +130,26 @@ export function Menu() {
                     )}
                     <Action
                       aria-label={fav ? "Unsave" : "Save"}
+                      aria-pressed={Boolean(fav)}
+                      disabled={Boolean(user && !saved.data && !saved.error)}
+                      pending={<LoaderCircle className="saving-dish" />}
                       run={async () => {
                         if (!user) return go("Sign in");
-                        await api(
+                        if (saved.error) {
+                          refresh();
+                          return notify("Reloading saved dishes. Please try again.", "error");
+                        }
+                        const entry = await api(
                           "menu/favourites" + (fav ? "/" + id(m.id) : ""),
                           fav ? "DELETE" : "POST",
                           fav ? undefined : { menuItemId: m.id },
                         );
-                        notify(
-                          fav ? "Removed from saved dishes." : "Dish saved.",
+                        saved.updateData((list) =>
+                          fav
+                            ? list.filter((item) => item.menuItemId !== m.id)
+                            : [...list, entry],
                         );
-                        refresh();
+                        notify(fav ? m.name + " removed from Saved" : m.name + " saved");
                       }}
                     >
                       <Heart fill={fav ? "currentColor" : "none"} />
@@ -218,7 +228,7 @@ export function Order({ row }) {
 }
 export function Saved() {
   const state = useData("menu/favourites"),
-    { api, refresh, notify, go } = useApp();
+    { api, notify, go } = useApp();
   return (
     <Result
       state={state}
@@ -250,16 +260,20 @@ export function Saved() {
                   initial={f}
                   submit="Save note"
                   save={async (d) => {
-                    await api(path, "PATCH", d);
+                    const updated = await api(path, "PATCH", d);
+                    state.updateData((items) => items.map((item) =>
+                      item.menuItemId === f.menuItemId ? updated : item,
+                    ));
                     notify("Note saved.");
-                    refresh();
                   }}
                 />
                 <Action
                   run={async () => {
                     await api(path, "DELETE");
-                    notify("Dish removed.");
-                    refresh();
+                    state.updateData((items) =>
+                      items.filter((item) => item.menuItemId !== f.menuItemId),
+                    );
+                    notify((f.menuItem?.name || "Dish") + " removed from Saved");
                   }}
                 >
                   Remove

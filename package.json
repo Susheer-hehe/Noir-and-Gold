@@ -5,6 +5,7 @@
     "setup": "npm --prefix noir-and-gold-backend ci && npm --prefix noir-and-gold-frontend ci",
     "build": "npm --prefix noir-and-gold-frontend run build && npm --prefix noir-and-gold-backend run build",
     "start": "npm --prefix noir-and-gold-frontend run build && node start.cjs",
+    "studio": "npm --prefix noir-and-gold-backend run studio",
     "db:stop": "npm --prefix noir-and-gold-backend run db:stop"
   }
 }

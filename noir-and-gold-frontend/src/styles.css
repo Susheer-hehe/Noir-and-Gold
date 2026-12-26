@@ -1046,14 +1046,48 @@ button:disabled {
   border-color: #ffb09d80;
 }
 
-dialog .feedback {
-  margin: 0;
-  padding: 12px 18px;
-  border: 1px solid #efd09b55;
-  background: #362c1b;
+.saving-dish {
+  animation: dish-spin 0.8s linear infinite;
+}
+@keyframes dish-spin {
+  to { transform: rotate(360deg); }
+}
+.dish button[aria-pressed="true"] {
   color: var(--gold);
-  border-radius: 14px;
+  background: #efd09b19;
+}
+.toast-area {
+  position: absolute;
+  inset: auto 16px max(6%, env(safe-area-inset-bottom)) 16px;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+dialog .feedback {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(100%, 440px);
+  padding: 13px 20px;
+  border: 1px solid #efd09b80;
+  background: linear-gradient(110deg, #31281c, #181511);
+  color: var(--cream);
+  box-shadow: 0 8px 32px #0009;
+  border-radius: 22px;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
   animation: rise 0.2s ease-out;
+}
+.feedback svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  color: var(--gold);
+}
+.feedback[data-kind="error"] svg {
+  color: #ffad96;
 }
 .decision {
   position: absolute;

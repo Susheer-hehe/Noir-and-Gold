@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  CheckCircle2,
+  CircleAlert,
   Maximize,
   Minimize,
   ShoppingBag,
@@ -464,13 +466,16 @@ function Workspace({ page, reference }) {
           </button>
         ))}
       </nav>
-      {notice && (
-        <p className="feedback" role="status" key={notice}>
-          {notice}
-        </p>
-      )}
       <div key={page} className="content">
         <Page register={page === "Register"} reference={reference} />
+      </div>
+      <div className="toast-area" role="status" aria-atomic="true">
+        {notice && (
+          <div className="feedback" key={notice.id} data-kind={notice.kind}>
+            {notice.kind === "error" ? <CircleAlert /> : <CheckCircle2 />}
+            <span>{notice.text}</span>
+          </div>
+        )}
       </div>
       {question && (
         <div
@@ -631,7 +636,11 @@ function Restaurant({ restoring }) {
 export default function App() {
   const [page, setPage] = useState(null),
     [reference, ref] = useState(""),
-    [notice, notify] = useState("");
+    [notice, setNotice] = useState(null);
+  const noticeId = useRef(0);
+  function notify(text, kind = "success") {
+    setNotice(text ? { text, kind, id: ++noticeId.current } : null);
+  }
   const [cart, setCart] = useState([]),
     [version, setVersion] = useState(0),
     [user, updateUser] = useState(null),
@@ -652,7 +661,7 @@ export default function App() {
   }
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => notify(""), 5500);
+    const timer = setTimeout(() => setNotice(null), notice.kind === "error" ? 5500 : 2400);
     return () => clearTimeout(timer);
   }, [notice]);
   const refresh = () => setVersion((x) => x + 1);
@@ -709,6 +718,10 @@ export default function App() {
     );
   }
   function adjust(m, n) {
+    const qty = cart.find((item) => item.m.id === m.id)?.qty || 0;
+    if (!qty && n > 0) notify(m.name + " added to cart");
+    else if (qty + n <= 0) notify(m.name + " removed from cart");
+    else notify(m.name + " · " + (qty + n) + " in cart");
     setCart((items) =>
       items.some((r) => r.m.id === m.id)
         ? items

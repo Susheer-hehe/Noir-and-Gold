@@ -1,14 +1,7 @@
 'use strict';
-const {
-  Injectable,
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-  ForbiddenException,
-} = require('@nestjs/common');
-const { randomUUID } = require('node:crypto');
-const { PostgresService } = require('../database/postgres.service');
-const { one, list, save, member, record } = require('../database/records');
+const { Injectable, ConflictException, NotFoundException } = require('@nestjs/common');
+const { PrismaService } = require('../database/prisma.service');
+const { one, record } = require('../database/records');
 
 class FavouritesService {
   constructor(db) {
@@ -16,45 +9,47 @@ class FavouritesService {
   }
 
   async getFavourites(userId, itemId) {
-    const rows = await list(
-      this.db,
-      `SELECT f.menu_item_id, nullif(f.note,'') AS note, f.saved_at, row_to_json(m) AS dish
-      FROM favourites f LEFT JOIN menu_items m ON f.menu_item_id=m.id AND NOT m.is_deleted
-      WHERE user_id=$1 AND ($2::text IS NULL OR menu_item_id=$2) ORDER BY saved_at`,
-      [userId, itemId],
-    );
-    return rows.map(({ dish, ...entry }) => ({ ...entry, menuItem: record(dish) }));
+    const rows = await this.db.favourites.findMany({
+      where: { user_id: userId, menu_item_id: itemId },
+      include: { menu_items: true },
+      orderBy: { saved_at: 'asc' },
+    });
+    return rows.map((r) => ({
+      menuItemId: r.menu_item_id,
+      note: r.note || null,
+      savedAt: r.saved_at,
+      menuItem: r.menu_items.is_deleted ? null : record(r.menu_items),
+    }));
   }
   async addFavourite(userId, { menuItemId, note }) {
     try {
-      await one(
-        this.db,
-        `INSERT INTO favourites(user_id,menu_item_id,note)
-        SELECT $1,id,$3 FROM menu_items WHERE id=$2 AND NOT is_deleted RETURNING menu_item_id`,
-        [userId, menuItemId, note || ''],
-      );
+      await this.db.$transaction(async (db) => {
+        await one(
+          db.$queryRaw`SELECT id FROM menu_items WHERE id=${menuItemId} AND NOT is_deleted FOR SHARE`.then(
+            (rows) => rows[0],
+          ),
+        );
+        await db.favourites.create({ data: { user_id: userId, menu_item_id: menuItemId, note: note || '' } });
+      });
     } catch (e) {
-      if (e.code === '23505') throw new ConflictException('This dish is already in your favourites.');
+      if (e.code === 'P2002') throw new ConflictException('This dish is already in your favourites.');
       throw e;
     }
     return (await this.getFavourites(userId, menuItemId))[0];
   }
   async updateFavouriteNote(userId, id, { note }) {
-    await one(
-      this.db,
-      'UPDATE favourites SET note=coalesce($3,note) WHERE user_id=$1 AND menu_item_id=$2 RETURNING menu_item_id',
-      [userId, id, note],
-    );
-    return (await this.getFavourites(userId, id))[0];
+    const where = { user_id: userId, menu_item_id: id };
+    if (note != null) await this.db.favourites.updateMany({ where, data: { note } });
+    const [entry] = await this.getFavourites(userId, id);
+    if (!entry) throw new NotFoundException('Dish not found.');
+    return entry;
   }
   async removeFavourite(userId, id) {
-    await one(this.db, 'DELETE FROM favourites WHERE user_id=$1 AND menu_item_id=$2 RETURNING menu_item_id', [
-      userId,
-      id,
-    ]);
+    if (!(await this.db.favourites.deleteMany({ where: { user_id: userId, menu_item_id: id } })).count)
+      throw new NotFoundException('Dish not found.');
     return { message: 'Dish removed from favourites.' };
   }
 }
 Injectable()(FavouritesService);
-Reflect.defineMetadata('design:paramtypes', [PostgresService], FavouritesService);
+Reflect.defineMetadata('design:paramtypes', [PrismaService], FavouritesService);
 module.exports = { FavouritesService };

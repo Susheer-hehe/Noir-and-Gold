@@ -10,16 +10,9 @@ test('Stripe uses server deposit terms, reuses intents and rejects mismatched da
   const event = { id: 'e1', paymentStatus: 'pending', depositAmount: 42.25 };
   let prior;
   const db = {
-    async query(sql, params) {
-      if (sql.includes('INSERT INTO payments')) {
-        assert.equal(prior, undefined);
-        prior = params[2];
-        return;
-      }
-      return { rows: prior ? [{ provider_intent_id: prior }] : [] };
-    },
-  };
-  const intent = {
+    payments:{async findMany(){return prior?[{provider_intent_id:prior}]:[]},async create({data}){assert.equal(prior,undefined);prior=data.provider_intent_id;}},
+};
+const intent = {
     id: 'pi_fixture', amount: 4225, currency: 'usd', metadata: { eventId: 'e1' },
     livemode: false, status: 'requires_payment_method', client_secret: 'fixture',
   };
