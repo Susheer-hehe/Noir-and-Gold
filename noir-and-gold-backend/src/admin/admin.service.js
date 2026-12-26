@@ -139,6 +139,19 @@ class AdminService {
       return item;
   }
 
+  async listImages() {
+    const images = await list(this.db, `SELECT i.id, '/api/images/' || i.id::text AS url
+      FROM catalog_images i
+      LEFT JOIN menu_items m ON i.menu_id=m.id
+      LEFT JOIN promotions p ON i.promotion_id=p.id
+      WHERE (NOT m.is_deleted AND m.image_url='/api/images/' || i.id::text)
+         OR (NOT p.is_archived AND p.banner_image_url='/api/images/' || i.id::text)
+      ORDER BY i.id`);
+    return { images, count: images.length, message: images.length
+      ? 'Use an image ID to fetch the file.'
+      : 'No catalog images yet. Upload a menu image or promotion banner first.' };
+  }
+
   getImage(id) {
     return one(
       this.db,

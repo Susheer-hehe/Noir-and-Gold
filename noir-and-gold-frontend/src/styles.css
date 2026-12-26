@@ -999,15 +999,53 @@ button:disabled {
   cursor: not-allowed;
   opacity: 0.62;
 }
-dialog button.in-cart {
-  color: #b8efce;
-  background: #204232;
-  border-color: #659873;
+
+.dish > img {
+  height: auto;
+  aspect-ratio: 5 / 3;
+  border-radius: 12px;
+  object-fit: cover;
 }
-.in-cart svg {
-  width: 16px;
-  height: 16px;
+.dish footer {
+  margin-top: auto;
+  gap: 7px;
 }
+.dish footer > button:last-child {
+  margin-left: auto;
+}
+.dish footer svg {
+  width: 17px;
+  height: 17px;
+}
+.dish-quantity {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 99px;
+  border: 1px solid #efd09b70;
+  background: #efd09b10;
+  color: var(--gold);
+}
+.dish-quantity output {
+  min-width: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.content .dish footer button[title],
+.content .dish footer > button:last-child,
+.content .dish-quantity button:not(.gold) {
+  padding: 0;
+  width: 38px;
+  height: 38px;
+  justify-content: center;
+}
+.content .dish-quantity button:not(.gold) {
+  border: 0;
+}
+.content .dish footer button[title]:hover {
+  color: #ffb09d;
+  border-color: #ffb09d80;
+}
+
 dialog .feedback {
   margin: 0;
   padding: 12px 18px;

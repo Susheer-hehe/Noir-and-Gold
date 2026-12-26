@@ -17,7 +17,7 @@ import {
   Heart,
   Plus,
   Minus,
-  Check,
+  Trash2,
   CalendarDays,
   ShoppingBag,
 } from "lucide-react";
@@ -78,8 +78,8 @@ export function Menu() {
               const qty = cart.find((item) => item.m.id === m.id)?.qty || 0;
               const fav = saved.data?.some((f) => f.menuItemId === m.id);
               return (
-                <article key={m.id}>
-                  <Picture url={m.imageUrl} />
+                <article key={m.id} className="dish">
+                  <Picture url={m.imageUrl} menuId={m.id} alt={m.name} />
                   <small>{m.course}</small>
                   <h3>{m.name}</h3>
                   <p>{m.description}</p>
@@ -90,26 +90,43 @@ export function Menu() {
                       " · Members " + money(m.memberPrice)}
                   </strong>
                   <footer>
-                    <button
-                      aria-live="polite"
-                      className={qty ? "in-cart" : ""}
-                      onClick={() => adjust(m, 1)}
-                      aria-label={
-                        "Add " + m.name + " to cart, " + qty + " in cart"
-                      }
-                    >
-                      {qty ? (
-                        <>
-                          <Check />
-                          {qty} in cart <Plus />
-                        </>
-                      ) : (
-                        <>
-                          <Plus />
-                          Add to cart
-                        </>
-                      )}
-                    </button>
+                    {qty ? (
+                      <>
+                        <div
+                          className="dish-quantity"
+                          role="group"
+                          aria-label={m.name + " quantity"}
+                        >
+                          <button
+                            aria-label={"Subtract one " + m.name}
+                            onClick={() => adjust(m, -1)}
+                          >
+                            <Minus />
+                          </button>
+                          <output aria-label="Quantity in cart">{qty}</output>
+                          <button
+                            aria-label={"Add one " + m.name}
+                            onClick={() => adjust(m, 1)}
+                          >
+                            <Plus />
+                          </button>
+                        </div>
+                        <button
+                          title="Remove from cart"
+                          aria-label={"Remove " + m.name + " from cart"}
+                          onClick={() => adjust(m, -qty)}
+                        >
+                          <Trash2 />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => adjust(m, 1)}
+                        aria-label={"Add " + m.name + " to cart"}
+                      >
+                        <Plus /> Add to cart
+                      </button>
+                    )}
                     <Action
                       aria-label={fav ? "Unsave" : "Save"}
                       run={async () => {
@@ -221,6 +238,11 @@ export function Saved() {
             const path = "menu/favourites/" + id(f.menuItemId);
             return (
               <article key={f.menuItemId}>
+                <Picture
+                  url={f.menuItem?.imageUrl}
+                  menuId={f.menuItemId}
+                  alt={f.menuItem?.name}
+                />
                 <h3>{f.menuItem?.name || "Unavailable dish"}</h3>
                 <p>{f.menuItem?.description}</p>
                 <Form

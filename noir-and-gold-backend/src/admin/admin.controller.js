@@ -372,6 +372,9 @@ class CatalogImagesController {
   constructor(adminService) {
     this.adminService = adminService;
   }
+  list() {
+    return this.adminService.listImages();
+  }
   async image(id, response) {
     const image = await this.adminService.getImage(id);
     response.set('Cross-Origin-Resource-Policy', 'cross-origin');
@@ -382,6 +385,7 @@ class CatalogImagesController {
 Controller('images')(CatalogImagesController);
 Reflect.defineMetadata('design:paramtypes', [AdminService], CatalogImagesController);
 const images = CatalogImagesController.prototype;
+Get()(images, 'list', Object.getOwnPropertyDescriptor(images, 'list'));
 Get(':id')(images, 'image', Object.getOwnPropertyDescriptor(images, 'image'));
 Param('id', new ParseUUIDPipe())(images, 'image', 0);
 Res()(images, 'image', 1);
