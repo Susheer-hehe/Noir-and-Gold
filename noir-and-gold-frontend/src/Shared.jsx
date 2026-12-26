@@ -203,11 +203,26 @@ export function Details({ row, keys }) {
     </dl>
   );
 }
-export function Picture({ url }) {
-  if (!url) return null;
-  return /^\/api\/images\/[0-9a-f-]+$/i.test(url) ? (
-    <img loading="lazy" alt="" src={url} />
-  ) : null;
+export function Picture({ url, menuId, alt = "" }) {
+  const fallback =
+    /^menu-(bev-[458]|dessert-[1-5]|main-[1-7]|starter-[1-5])$/.test(menuId)
+      ? "/menu-images/" + menuId + ".jpg"
+      : null;
+  const src = /^\/api\/images\/[0-9a-f-]+$/i.test(url) ? url : fallback;
+  if (!src) return null;
+  return (
+    <img
+      loading="lazy"
+      alt={alt}
+      src={src}
+      onError={(e) => {
+        const image = e.currentTarget;
+        if (fallback && image.getAttribute("src") !== fallback)
+          image.src = fallback;
+        else image.hidden = true;
+      }}
+    />
+  );
 }
 export const guest = { "guestName*": "text", "guestEmail*": "email" };
 export const when = { "date*": "date", "time*": "time" };

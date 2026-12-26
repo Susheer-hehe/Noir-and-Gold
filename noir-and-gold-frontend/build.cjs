@@ -12,6 +12,7 @@ const options = {
 };
 
 fs.mkdirSync('dist', { recursive: true });
+fs.cpSync('menu-images', 'dist/menu-images', { recursive: true });
 for (const file of ['index.html', 'LICENSES.txt', 'vendor/three.min.js']) {
   fs.copyFileSync(file, 'dist/' + require('node:path').basename(file));
 }

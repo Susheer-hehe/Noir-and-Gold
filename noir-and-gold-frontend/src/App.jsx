@@ -714,7 +714,7 @@ export default function App() {
         ? items
             .map((r) => (r.m.id === m.id ? { m, qty: r.qty + n } : r))
             .filter((r) => r.qty > 0)
-        : [...items, { m, qty: 1 }],
+        : n > 0 ? [...items, { m, qty: n }] : items,
     );
   }
   return (

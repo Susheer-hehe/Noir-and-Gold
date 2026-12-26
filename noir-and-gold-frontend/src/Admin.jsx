@@ -161,7 +161,11 @@ export function Admin() {
     return (
       <article key={path}>
         <h3>{title}</h3>
-        <Picture url={r.imageUrl || r.bannerImageUrl} />
+        <Picture
+          url={r.imageUrl || r.bannerImageUrl}
+          menuId={kind === "menu" ? r.id : null}
+          alt={title}
+        />
         {kind === "orders" ? (
           <Order row={r} />
         ) : (

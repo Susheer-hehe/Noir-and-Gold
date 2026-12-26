@@ -1,0 +1,4889 @@
+{
+  "info": {
+    "name": "Noir & Gold | Local API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "No environment required. Enter credentials in the collection Variables tab as local values only. Send Member login or Admin login, then Check auth. Tokens are saved separately. Use the matching login before member or admin requests. Do not share populated credentials. Send individual requests only. Database writes are real. Set allowSensitiveActions to true only for intentional edits and reset it afterwards."
+  },
+  "item": [
+    {
+      "name": "01 | Start here",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Health"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Menu",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/menu",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menu"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Menu"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}",
+                  "if(pm.response.code<300){const d=pm.response.json().data;const url=(d.items||d.promotions||[d]).map(r=>r.imageUrl||r.bannerImageUrl||\"\").find(url=>url.startsWith(\"/api/images/\"));if(url) save(\"imageId\",url.split(\"/\").pop());}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Available tables",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tables?date={{date}}&time={{time}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tables"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}"
+                },
+                {
+                  "key": "time",
+                  "value": "{{time}}"
+                }
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Available tables"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"date\")) throw Error(\"Missing date. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"time\")) throw Error(\"Missing time. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Promotions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/promotions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "promotions"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Promotions"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}",
+                  "if(pm.response.code<300){const d=pm.response.json().data;const url=(d.items||d.promotions||[d]).map(r=>r.imageUrl||r.bannerImageUrl||\"\").find(url=>url.startsWith(\"/api/images/\"));if(url) save(\"imageId\",url.split(\"/\").pop());}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approved reviews",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Approved reviews"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}",
+                  "if(pm.response.code<300 && !pm.variables.get(\"reviewId\")){const data=pm.response.json().data;save(\"reviewId\",data[0]?.id);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Catalog image",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/images/{{imageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "images",
+                "{{imageId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "When imageId is blank this lists the available catalog images. Send again to fetch the first image, or use an ID from Menu or Promotions."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"imageId\")) pm.variables.set(\"imageId\",\"\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"Catalog image or index\",()=>pm.expect(pm.response.code).to.eql(200));",
+                  "if(pm.response.code===200 && (pm.response.headers.get(\"Content-Type\")||\"\").includes(\"json\")) save(\"imageId\",pm.response.json().data?.images?.[0]?.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 | Authentication",
+      "item": [
+        {
+          "name": "Member login",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Member login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": {{emailJson}},\n  \"password\": {{passwordJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "  if(data?.accessToken) pm.collectionVariables.set(\"lastLogin\",\"memberToken\");",
+                  "  if(data?.accessToken) save(\"memberToken\",data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin login",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Admin login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": {{adminEmailJson}},\n  \"password\": {{adminPasswordJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "  pm.test(\"Admin role\",()=>pm.expect(data.user.role).to.eql(\"admin\"));",
+                  "  if(data.user.role!==\"admin\") throw Error(\"Admin login required\");",
+                  "  if(data?.accessToken) pm.collectionVariables.set(\"lastLogin\",\"adminToken\");",
+                  "  if(data?.accessToken) save(\"adminToken\",data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check auth",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{activeToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Returns the user from the last successful login."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"activeToken\",pm.variables.get(pm.collectionVariables.get(\"lastLogin\") || \"memberToken\") || pm.variables.get(\"adminToken\") || \"\");",
+                  "if (!pm.variables.get(\"activeToken\")) throw Error(\"Send 02 | Authentication > Member login or Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register member",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Register member",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Demo Member\",\n  \"email\": {{emailJson}},\n  \"password\": {{passwordJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "  if(data?.accessToken) pm.collectionVariables.set(\"lastLogin\",\"memberToken\");",
+                  "  if(data?.accessToken) save(\"memberToken\",data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current member",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Current member"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current admin",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Current admin"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change member password",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/auth/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "change-password"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Change member password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": {{passwordJson}},\n  \"newPassword\": {{newPasswordJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 | Member account",
+      "item": [
+        {
+          "name": "Profile",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/users/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "profile"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Profile"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Booking history",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/users/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "bookings"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Booking history"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}",
+                  "if(pm.response.code<300 && !pm.variables.get(\"bookingRef\")){const data=pm.response.json().data;save(\"bookingRef\",data.reservations?.[0]?.bookingRef);}",
+                  "if(pm.response.code<300 && !pm.variables.get(\"orderId\")) save(\"orderId\",pm.response.json().data.orders?.[0]?.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit profile",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/users/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "profile"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Edit profile",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Demo Member\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete account",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/users/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "profile"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Delete account"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 | Reservations and orders",
+      "item": [
+        {
+          "name": "Start table deposit",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Start table deposit",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tableId\": \"{{tableId}}\",\n  \"date\": \"{{date}}\",\n  \"time\": \"{{time}}\",\n  \"partySize\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"tableId\")) throw Error(\"Missing tableId. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"date\")) throw Error(\"Missing date. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"time\")) throw Error(\"Missing time. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "  if(data?.checkoutId) save(\"checkoutId\",data.checkoutId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find reservation",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{bookingRef}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{bookingRef}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Find reservation"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"bookingRef\")) throw Error(\"Missing bookingRef. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit reservation",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{bookingRef}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{bookingRef}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Edit reservation",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"specialRequests\": \"Window seat\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"bookingRef\")) throw Error(\"Missing bookingRef. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel reservation",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{bookingRef}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{bookingRef}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Cancel reservation"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"bookingRef\")) throw Error(\"Missing bookingRef. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start food order",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Start food order",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"menuItemId\")) throw Error(\"Missing menuItemId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "  if(data?.checkoutId) save(\"checkoutId\",data.checkoutId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 | Private events",
+      "item": [
+        {
+          "name": "Request event",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Request event",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue\": \"Skyline Terrace\",\n  \"date\": \"{{date}}\",\n  \"time\": \"{{time}}\",\n  \"guestCount\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"date\")) throw Error(\"Missing date. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"time\")) throw Error(\"Missing time. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "  if(data?.id) save(\"eventId\",data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My events",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "My events"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}",
+                  "if(pm.response.code<300 && !pm.variables.get(\"eventId\")){const data=pm.response.json().data;save(\"eventId\",data[0]?.id);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Event details",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Event details"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"eventId\")) throw Error(\"Missing eventId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit event",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Edit event",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"guestCount\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"eventId\")) throw Error(\"Missing eventId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Withdraw event",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Withdraw event"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"eventId\")) throw Error(\"Missing eventId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 | Saved dishes and reviews",
+      "item": [
+        {
+          "name": "Saved dishes",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/menu/favourites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menu",
+                "favourites"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Saved dishes"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save dish",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/menu/favourites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menu",
+                "favourites"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Save dish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"menuItemId\": \"{{menuItemId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"menuItemId\")) throw Error(\"Missing menuItemId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save note",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/menu/favourites/{{menuItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menu",
+                "favourites",
+                "{{menuItemId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Save note",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Favourite starter\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"menuItemId\")) throw Error(\"Missing menuItemId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unsave dish",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/menu/favourites/{{menuItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "menu",
+                "favourites",
+                "{{menuItemId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Unsave dish"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"menuItemId\")) throw Error(\"Missing menuItemId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Review completed visit",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Review completed visit",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingRef\": \"{{bookingRef}}\",\n  \"rating\": 5,\n  \"body\": \"Excellent service.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"bookingRef\")) throw Error(\"Missing bookingRef. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "  if(data?.id) save(\"reviewId\",data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit review",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/reviews/{{reviewId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "{{reviewId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Edit review",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Great experience.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"reviewId\")) throw Error(\"Missing reviewId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove review",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/reviews/{{reviewId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "{{reviewId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Remove review"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"reviewId\")) throw Error(\"Missing reviewId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 | Payments",
+      "item": [
+        {
+          "name": "Start checkout",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/payments/create-intent",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "create-intent"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Use checkoutId from an order or table deposit. Open the returned Safepay checkoutUrl in your browser.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"checkoutId\": \"{{checkoutId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"checkoutId\")) throw Error(\"Missing checkoutId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start approved event deposit",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/payments/create-intent",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "create-intent"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Start approved event deposit",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"eventId\")) throw Error(\"Missing eventId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Safepay checkout",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/payments/safepay/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "safepay",
+                "check"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Verify Safepay checkout",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"checkoutId\": \"{{checkoutId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"checkoutId\")) throw Error(\"Missing checkoutId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Safepay event",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/payments/safepay/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "safepay",
+                "check"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Verify Safepay event",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"eventId\")) throw Error(\"Missing eventId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Payment status",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/payments/create-intent",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "create-intent"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Payment status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"checkoutId\": \"{{checkoutId}}\",\n  \"statusOnly\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"memberToken\")) throw Error(\"Send 02 | Authentication > Member login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"checkoutId\")) throw Error(\"Missing checkoutId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Safepay return page",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/payments/safepay/return",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "safepay",
+                "return"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Safepay return page"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Safepay signed webhook",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/payments/safepay/webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "safepay",
+                "webhook"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-sfpy-signature",
+                "value": "{{safepaySignature}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Requires the exact provider payload and matching signature. Never enter a secret key as a signature.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stripe signed webhook",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/payments/webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "webhook"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "stripe-signature",
+                "value": "{{stripeSignature}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Requires the exact provider payload and matching signature. Never enter a secret key as a signature.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 | Admin dashboard",
+      "item": [
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/admin/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "dashboard"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Dashboard"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Users",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Users"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List reservations",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/admin/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "reservations"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "List reservations"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List orders",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/admin/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "orders"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "List orders"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List events",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/admin/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "events"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "List events"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List reviews",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/admin/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "reviews"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "List reviews"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Manual booking",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/admin/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "reservations"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Manual booking",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tableId\": \"{{tableId}}\",\n  \"date\": \"{{date}}\",\n  \"time\": \"{{time}}\",\n  \"partySize\": 2,\n  \"guestName\": \"Walk In\",\n  \"source\": \"walk-in\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"tableId\")) throw Error(\"Missing tableId. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"date\")) throw Error(\"Missing date. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"time\")) throw Error(\"Missing time. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "  if(data?.bookingRef) save(\"bookingRef\",data.bookingRef);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit booking",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/admin/reservations/{{bookingRef}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "reservations",
+                "{{bookingRef}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Edit booking",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"specialRequests\": \"Window seat\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"bookingRef\")) throw Error(\"Missing bookingRef. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark seated",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/admin/reservations/{{bookingRef}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "reservations",
+                "{{bookingRef}}",
+                "status"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Mark seated",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"seated\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"bookingRef\")) throw Error(\"Missing bookingRef. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Prepare order",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/admin/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Prepare order",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"preparing\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"orderId\")) throw Error(\"Missing orderId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve event",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/admin/events/{{eventId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "events",
+                "{{eventId}}",
+                "status"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Approve event",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"approved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"eventId\")) throw Error(\"Missing eventId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve review",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/admin/reviews/{{reviewId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "reviews",
+                "{{reviewId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Approve review",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isApproved\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"reviewId\")) throw Error(\"Missing reviewId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete review",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/admin/reviews/{{reviewId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "reviews",
+                "{{reviewId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Delete review"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"reviewId\")) throw Error(\"Missing reviewId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 | Admin catalog and staff",
+      "item": [
+        {
+          "name": "List tables",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/admin/tables",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tables"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "List tables"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create tables",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/admin/tables",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tables"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Create tables",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"number\": 81,\n  \"capacity\": 2,\n  \"zone\": \"Main Dining Vault\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "  if(data?.id) save(\"tableId\",data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit tables",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/admin/tables/{{tableId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tables",
+                "{{tableId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Edit tables",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"capacity\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"tableId\")) throw Error(\"Missing tableId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete tables",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/admin/tables/{{tableId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tables",
+                "{{tableId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Delete tables"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"tableId\")) throw Error(\"Missing tableId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List menu",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/admin/menu",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "menu"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "List menu"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create menu",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/admin/menu",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "menu"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Create menu",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Soup\",\n  \"slug\": \"demo-soup\",\n  \"course\": \"starter\",\n  \"price\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "  if(data?.id) save(\"menuItemId\",data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit menu",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/admin/menu/{{menuItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "menu",
+                "{{menuItemId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Edit menu",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 17\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"menuItemId\")) throw Error(\"Missing menuItemId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete menu",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/admin/menu/{{menuItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "menu",
+                "{{menuItemId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Delete menu"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"menuItemId\")) throw Error(\"Missing menuItemId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload menu image",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/admin/menu/{{menuItemId}}/image",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "menu",
+                "{{menuItemId}}",
+                "image"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Upload menu image",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"menuItemId\")) throw Error(\"Missing menuItemId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}",
+                  "if(pm.response.code<300){const d=pm.response.json().data;const url=(d.items||d.promotions||[d]).map(r=>r.imageUrl||r.bannerImageUrl||\"\").find(url=>url.startsWith(\"/api/images/\"));if(url) save(\"imageId\",url.split(\"/\").pop());}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List staff",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/admin/staff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "staff"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "List staff"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create staff",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/admin/staff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "staff"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Create staff",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Demo Chef\",\n  \"role\": \"chef\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "  if(data?.id) save(\"staffId\",data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit staff",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/admin/staff/{{staffId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "staff",
+                "{{staffId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Edit staff",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Updated Chef\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"staffId\")) throw Error(\"Missing staffId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete staff",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/admin/staff/{{staffId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "staff",
+                "{{staffId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Delete staff"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"staffId\")) throw Error(\"Missing staffId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List promotions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/admin/promotions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "promotions"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "List promotions"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create promotions",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/admin/promotions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "promotions"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Create promotions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Lunch\",\n  \"startDate\": \"{{date}}\",\n  \"endDate\": \"2035-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"date\")) throw Error(\"Missing date. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "  if(data?.id) save(\"promotionId\",data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit promotions",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/admin/promotions/{{promotionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "promotions",
+                "{{promotionId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Edit promotions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Dinner\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"promotionId\")) throw Error(\"Missing promotionId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete promotions",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/admin/promotions/{{promotionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "promotions",
+                "{{promotionId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Delete promotions"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"promotionId\")) throw Error(\"Missing promotionId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload promotions image",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/admin/promotions/{{promotionId}}/banner",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "promotions",
+                "{{promotionId}}",
+                "banner"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Upload promotions image",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"promotionId\")) throw Error(\"Missing promotionId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}",
+                  "if(pm.response.code<300){const d=pm.response.json().data;const url=(d.items||d.promotions||[d]).map(r=>r.imageUrl||r.bannerImageUrl||\"\").find(url=>url.startsWith(\"/api/images/\"));if(url) save(\"imageId\",url.split(\"/\").pop());}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Archive promotion",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/admin/promotions/{{promotionId}}/archive",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "promotions",
+                "{{promotionId}}",
+                "archive"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Archive promotion",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.variables.get(\"allowSensitiveActions\")!==\"true\") throw Error(\"Protected action. Set allowSensitiveActions to true in Variables to proceed.\");",
+                  "if (!pm.variables.get(\"adminToken\")) throw Error(\"Send 02 | Authentication > Admin login first.\");",
+                  "if(!pm.variables.get(\"baseUrl\")) throw Error(\"Missing baseUrl. Set it in collection Variables or send the matching list or create request first.\");",
+                  "if(!pm.variables.get(\"promotionId\")) throw Error(\"Missing promotionId. Set it in collection Variables or send the matching list or create request first.\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function save(key,value) { if (!value) return; pm.collectionVariables.set(key,value); if (pm.environment.has(key)) pm.environment.set(key,value); }",
+                  "pm.test(\"HTTP success\", () => pm.expect(pm.response.code).to.be.within(200,299));",
+                  "if(pm.response.code<300){",
+                  "  const result=pm.response.json();",
+                  "  pm.test(\"API success\",()=>pm.expect(result.success).to.eql(true));",
+                  "  const data=result.data;",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const store = pm.collectionVariables;",
+          "for (const key of [\"baseUrl\",\"email\",\"password\",\"adminEmail\",\"adminPassword\",\"newPassword\",\"memberToken\",\"adminToken\",\"date\",\"time\",\"menuItemId\",\"tableId\",\"bookingRef\",\"eventId\",\"orderId\",\"reviewId\",\"staffId\",\"promotionId\",\"imageId\",\"checkoutId\",\"allowSensitiveActions\",\"stripeSignature\",\"safepaySignature\"]) {",
+          "  const value = pm.environment.get(key) || store.get(key);",
+          "  if (value) pm.variables.set(key, value);",
+          "}",
+          "if (!pm.variables.get(\"date\")) pm.variables.set(\"date\", new Date(Date.now()+604800000).toISOString().slice(0,10));",
+          "if (pm.request.body && pm.request.body.mode===\"raw\") {",
+          "  for (const key of [\"email\",\"password\",\"adminEmail\",\"adminPassword\",\"newPassword\"]) {",
+          "    if (!pm.request.body.raw.includes(\"{{\"+key+\"Json}}\")) continue;",
+          "    const value = pm.variables.get(key);",
+          "    if(!value) throw Error(\"Set \"+key+\" in Noir & Gold | Local API > Variables, then send again.\");",
+          "    pm.variables.set(key+\"Json\",JSON.stringify(value));",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000/api",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "shaheer.admin@example.com",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "memberToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "date",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "time",
+      "value": "19:30",
+      "type": "string"
+    },
+    {
+      "key": "menuItemId",
+      "value": "menu-starter-1",
+      "type": "string"
+    },
+    {
+      "key": "tableId",
+      "value": "table-1",
+      "type": "string"
+    },
+    {
+      "key": "bookingRef",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "eventId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reviewId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "staffId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "promotionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "imageId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "checkoutId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "allowSensitiveActions",
+      "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "stripeSignature",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "safepaySignature",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
