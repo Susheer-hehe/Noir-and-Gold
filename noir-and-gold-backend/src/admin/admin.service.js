@@ -7,8 +7,8 @@ const {
   ForbiddenException,
 } = require('@nestjs/common');
 const { randomUUID } = require('node:crypto');
-const { PostgresService } = require('../database/postgres.service');
-const { one, list, save, member, record } = require('../database/records');
+const { PrismaService } = require('../database/prisma.service');
+const { one, list, save } = require('../database/records');
 const { VALID_STATUS_TRANSITIONS } = require('../common/constants');
 const { EventsService } = require('../events/events.service');
 const { PromotionsService } = require('../promotions/promotions.service');
@@ -41,24 +41,33 @@ class AdminService {
   }
   async deleteTable(id) {
     try {
-      await one(this.db, 'DELETE FROM restaurant_tables WHERE id=$1 RETURNING id', [id]);
+      if (!(await this.db.restaurant_tables.deleteMany({ where: { id } })).count)
+        throw new NotFoundException('Table not found.');
     } catch (e) {
-      if (e.code === '23503') throw new ConflictException('This table has reservation history.');
+      if (e.code === 'P2003') throw new ConflictException('This table has reservation history.');
       throw e;
     }
     return { message: `Table ${id} removed.` };
   }
   getAllMenuItems() {
-    return list(this.db, 'SELECT * FROM menu_items ORDER BY created_at');
+    return list(this.db.menu_items.findMany({ orderBy: { created_at: 'asc' } }));
   }
   async createMenuItem(data, image) {
-    const slug = data.slug?.trim() ?? data.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const slug =
+      data.slug?.trim() ??
+      data.name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
     if (!slug) throw new BadRequestException('Slug required.');
-    return this.db.transaction(async (db) => {
-      const exists = await list(db, 'SELECT id FROM menu_items WHERE id=$1', ['menu-' + slug]);
+    return this.db.$transaction(async (db) => {
+      const exists = await db.menu_items.findUnique({ where: { id: 'menu-' + slug } });
       const item = await save(db, 'menu_items', {
-        ...data, slug, dietaryTags: data.dietaryTags ?? data.tags,
-        id: 'menu-' + (exists.length ? randomUUID() : slug),
+        ...data,
+        slug,
+        dietaryTags: data.dietaryTags ?? data.tags,
+        id: 'menu-' + (exists ? randomUUID() : slug),
       });
       return image ? this.saveImage(db, 'menu', item.id, image) : item;
     });
@@ -88,14 +97,14 @@ class AdminService {
     )
       throw new BadRequestException('Invalid reservation filter or sort.');
     const direction = order.toLowerCase() === 'desc' ? 'DESC' : 'ASC';
-    const result = await this.db.query(
-      `SELECT * FROM reservations WHERE ($1::text IS NULL OR reservation_date::text=$1)
-       AND ($2::text IS NULL OR zone=$2) AND ($3::text IS NULL OR status=$3)
-       AND ($4::text IS NULL OR strpos(lower(guest_name),lower($4))>0)
-       ORDER BY ${column} ${direction},reservation_time ${direction},id`,
-      [date, zone, status, guestName?.trim()],
-    );
-    return result.rows.map(mapReservation);
+    const { Prisma } = require('@prisma/client');
+    // Both SQL identifiers come from the allowlists above.
+    const rows = await this.db
+      .$queryRaw`SELECT * FROM reservations WHERE (${date ?? null}::text IS NULL OR reservation_date::text=${date ?? null})
+AND (${zone ?? null}::text IS NULL OR zone=${zone ?? null}) AND (${status ?? null}::text IS NULL OR status=${status ?? null})
+AND (${guestName ?? null}::text IS NULL OR strpos(lower(guest_name),lower(${guestName?.trim() ?? null}))>0)
+ORDER BY ${Prisma.raw(column)} ${Prisma.raw(direction)},reservation_time ${Prisma.raw(direction)},id`;
+    return rows.map(mapReservation);
   }
 
   createReservation(data) {
@@ -107,7 +116,7 @@ class AdminService {
   }
 
   uploadImage(kind, id, file) {
-    return this.db.transaction(db => this.saveImage(db, kind, id, file));
+    return this.db.$transaction((db) => this.saveImage(db, kind, id, file));
   }
   async saveImage(db, kind, id, file) {
     const bytes = file?.buffer;
@@ -129,52 +138,64 @@ class AdminService {
     const imageId = randomUUID();
     const url = '/api/images/' + imageId;
     const item = menu
-        ? await save(db, 'menu_items', { imageUrl: url }, id)
-        : await save(db, 'promotions', { bannerImageUrl: url }, id);
-      await db.query(
-        `INSERT INTO catalog_images(id,${column},mime_type,content) VALUES($1,$2,$3,$4)
-        ON CONFLICT (${column}) DO UPDATE SET id=excluded.id,mime_type=excluded.mime_type,content=excluded.content`,
-        [imageId, id, mime, bytes],
-      );
-      return item;
+      ? await save(db, 'menu_items', { imageUrl: url }, id)
+      : await save(db, 'promotions', { bannerImageUrl: url }, id);
+    const data = { id: imageId, mime_type: mime, content: bytes };
+    await db.catalog_images.upsert({
+      where: { [column]: id },
+      create: { ...data, [column]: id },
+      update: data,
+    });
+    return item;
   }
 
   async listImages() {
-    const images = await list(this.db, `SELECT i.id, '/api/images/' || i.id::text AS url
+    const images = await list(this.db.$queryRaw`SELECT i.id, '/api/images/' || i.id::text AS url
       FROM catalog_images i
       LEFT JOIN menu_items m ON i.menu_id=m.id
       LEFT JOIN promotions p ON i.promotion_id=p.id
       WHERE (NOT m.is_deleted AND m.image_url='/api/images/' || i.id::text)
          OR (NOT p.is_archived AND p.banner_image_url='/api/images/' || i.id::text)
       ORDER BY i.id`);
-    return { images, count: images.length, message: images.length
-      ? 'Use an image ID to fetch the file.'
-      : 'No catalog images yet. Upload a menu image or promotion banner first.' };
+    return {
+      images,
+      count: images.length,
+      message: images.length
+        ? 'Use an image ID to fetch the file.'
+        : 'No catalog images yet. Upload a menu image or promotion banner first.',
+    };
   }
 
-  getImage(id) {
-    return one(
-      this.db,
-      `SELECT i.mime_type,i.content FROM catalog_images i
-      LEFT JOIN menu_items m ON i.menu_id=m.id
-      LEFT JOIN promotions p ON i.promotion_id=p.id
-      WHERE i.id=$1 AND ((NOT m.is_deleted AND m.image_url='/api/images/' || i.id::text)
-        OR (NOT p.is_archived AND p.banner_image_url='/api/images/' || i.id::text))`,
-      [id],
+  async getImage(id) {
+    const url = '/api/images/' + id;
+    const image = await one(
+      this.db.catalog_images.findFirst({
+        where: {
+          id,
+          OR: [
+            { menu_items: { is_deleted: false, image_url: url } },
+            { promotions: { is_archived: false, banner_image_url: url } },
+          ],
+        },
+        select: { mime_type: true, content: true },
+      }),
     );
+    return { ...image, content: Buffer.from(image.content) };
   }
   async updateReservationStatus(ref, status) {
-    const result = await this.db.transaction(async (db) => {
-      const current = await one(db, 'SELECT status FROM reservations WHERE booking_ref=$1 FOR UPDATE', [ref]);
+    const result = await this.db.$transaction(async (db) => {
+      const current = await one(
+        db.$queryRaw`SELECT status FROM reservations WHERE booking_ref=${ref} FOR UPDATE`.then(
+          (rows) => rows[0],
+        ),
+      );
       if (!VALID_STATUS_TRANSITIONS[current.status].includes(status))
         throw new BadRequestException('Invalid status transition.');
       return mapReservation(
-        (
-          await db.query(
-            'UPDATE reservations SET status=$2,updated_at=now() WHERE booking_ref=$1 RETURNING *',
-            [ref, status],
-          )
-        ).rows[0],
+        await db.reservations.update({
+          where: { booking_ref: ref },
+          data: { status, updated_at: new Date() },
+        }),
       );
     });
     if (status === 'cancelled') this.mail.sendReservationCancellation(result);
@@ -187,13 +208,14 @@ class AdminService {
     return orders(this.db, filters);
   }
   updateOrderStatus(id, status) {
-    return this.db.transaction(async (db) => {
-      await one(db, 'UPDATE orders SET status=$2,updated_at=now() WHERE id=$1 RETURNING id', [id, status]);
+    return this.db.$transaction(async (db) => {
+      if (!(await db.orders.updateMany({ where: { id }, data: { status, updated_at: new Date() } })).count)
+        throw new NotFoundException('Order not found.');
       return (await orders(db, { id }))[0];
     });
   }
   getAllStaff() {
-    return list(this.db, 'SELECT * FROM staff ORDER BY full_name');
+    return list(this.db.staff.findMany({ orderBy: { full_name: 'asc' } }));
   }
   createStaff(data) {
     return this.writeStaff(undefined, data);
@@ -233,7 +255,7 @@ class AdminService {
       throw new BadRequestException('Password must contain at least 8 characters and at most 72 bytes.');
     const hash = password === undefined ? null : await bcrypt.hash(password, 12);
     try {
-      return await this.db.transaction(async (db) => {
+      return await this.db.$transaction(async (db) => {
         const staff = await save(
           db,
           'staff',
@@ -242,33 +264,28 @@ class AdminService {
         );
         if (staff.userId || hash) {
           if (!staff.email) throw new BadRequestException('Email required for staff login.');
-          const values = [
-            staff.userId || randomUUID(),
-            staff.fullName,
-            staff.email,
-            staff.role,
-            staff.isActive,
-            hash,
-          ];
-          if (staff.userId) {
-            await db.query(
-              `UPDATE users SET full_name=$2,email=$3,role=$4,is_active=$5,
-              password_hash=coalesce($6,password_hash), updated_at=now() WHERE id=$1`,
-              values,
-            );
-          } else {
-            await db.query(
-              'INSERT INTO users(id,full_name,email,role,is_active,password_hash) VALUES ($1,$2,$3,$4,$5,$6)',
-              values,
-            );
-            await db.query('UPDATE staff SET user_id=$1 WHERE id=$2', [values[0], staff.id]);
-            staff.userId = values[0];
+          const account = {
+            full_name: staff.fullName,
+            email: staff.email,
+            role: staff.role,
+            is_active: staff.isActive,
+            password_hash: hash ?? undefined,
+          };
+          if (staff.userId)
+            await db.users.update({
+              where: { id: staff.userId },
+              data: { ...account, updated_at: new Date() },
+            });
+          else {
+            staff.userId = randomUUID();
+            await db.users.create({ data: { id: staff.userId, ...account } });
+            await db.staff.update({ where: { id: staff.id }, data: { user_id: staff.userId } });
           }
         }
         return staff;
       });
     } catch (error) {
-      if (error.code === '23505') throw new ConflictException('Email already in use.');
+      if (error.code === 'P2002') throw new ConflictException('Email already in use.');
       throw error;
     }
   }
@@ -292,10 +309,14 @@ class AdminService {
     return this.promos.delete(id);
   }
   getAllReviews(approved) {
-    if (approved !== undefined && !['true','false'].includes(approved))
+    if (approved !== undefined && !['true', 'false'].includes(approved))
       throw new BadRequestException('approved must be true or false.');
-    return list(this.db, 'SELECT * FROM reviews WHERE NOT is_deleted AND ($1::boolean IS NULL OR is_approved=$1) ORDER BY created_at DESC',
-      [approved ?? null]);
+    return list(
+      this.db.reviews.findMany({
+        where: { is_deleted: false, is_approved: approved === undefined ? undefined : approved === 'true' },
+        orderBy: { created_at: 'desc' },
+      }),
+    );
   }
   approveReview(id, adminId) {
     return this.updateReview(id, { isApproved: true }, adminId);
@@ -303,14 +324,10 @@ class AdminService {
   updateReview(id, data, adminId) {
     if (data.isApproved === undefined && data.isDeleted === undefined)
       throw new BadRequestException('Moderation action required.');
-    return this.db.transaction(async (db) => {
+    return this.db.$transaction(async (db) => {
       const result = await save(db, 'reviews', data, id);
       const action = data.isDeleted ? 'removed' : data.isApproved ? 'approved' : 'unpublished';
-      await db.query('INSERT INTO review_moderation(review_id,admin_id,action) VALUES ($1,$2,$3)', [
-        id,
-        adminId ?? 'system',
-        action,
-      ]);
+      await db.review_moderation.create({ data: { review_id: id, admin_id: adminId ?? 'system', action } });
       return action === 'approved' ? { ...result, message: 'Review approved' } : result;
     });
   }
@@ -326,8 +343,7 @@ class AdminService {
   }
   async getDashboardSummary() {
     return one(
-      this.db,
-      `SELECT json_build_object(
+      this.db.$queryRaw`SELECT json_build_object(
       'users',(SELECT count(*) FROM users),'tables',(SELECT count(*) FROM restaurant_tables),
       'menuItems',(SELECT count(*) FROM menu_items WHERE NOT is_deleted),'reservations',(SELECT count(*) FROM reservations),
       'orders',(SELECT count(*) FROM orders),'staff',(SELECT count(*) FROM staff),'promotions',(SELECT count(*) FROM promotions),
@@ -336,14 +352,16 @@ class AdminService {
       'reservations',(SELECT count(*) FROM reservations WHERE reservation_date=(now() AT TIME ZONE 'Asia/Karachi')::date),
       'orders',(SELECT count(*) FROM orders WHERE (created_at AT TIME ZONE 'Asia/Karachi')::date=(now() AT TIME ZONE 'Asia/Karachi')::date),
       'pendingEvents',(SELECT count(*) FROM event_requests WHERE status='pending' AND NOT is_deleted),
-      'pendingReviews',(SELECT count(*) FROM reviews WHERE NOT is_approved AND NOT is_deleted)) AS today`,
+      'pendingReviews',(SELECT count(*) FROM reviews WHERE NOT is_approved AND NOT is_deleted)) AS today`.then(
+        (rows) => rows[0],
+      ),
     );
   }
 }
 Injectable()(AdminService);
 Reflect.defineMetadata(
   'design:paramtypes',
-  [PostgresService, EventsService, PromotionsService, MailService, TablesService, ReservationsService],
+  [PrismaService, EventsService, PromotionsService, MailService, TablesService, ReservationsService],
   AdminService,
 );
 module.exports = { AdminService };

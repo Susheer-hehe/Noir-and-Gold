@@ -16,10 +16,14 @@ describe('AuthService', () => {
   let jwtService;
 
   let store;
-  beforeAll(async () => { store = await testDatabase(); });
-  afterAll(async () => { await store?.onModuleDestroy(); });
+  beforeAll(async () => {
+    store = await testDatabase();
+  });
+  afterAll(async () => {
+    await store?.onModuleDestroy();
+  });
   beforeEach(async () => {
-    await store.query('DELETE FROM users');
+    await store.users.deleteMany();
     const repo = new UsersRepository(store);
     usersService = new UsersService(repo, store);
     jwtService = new JwtService({ secret: 'test-jwt-secret', signOptions: { expiresIn: '1h' } });

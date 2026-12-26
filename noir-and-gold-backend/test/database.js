@@ -1,6 +1,6 @@
 'use strict';
 const { PGlite } = require('@electric-sql/pglite');
-const { PostgresService } = require('../src/database/postgres.service');
+const { PrismaService } = require('../src/database/prisma.service');
 
 module.exports = async function testDatabase() {
   const { PGLiteSocketServer } = require('@electric-sql/pglite-socket');
@@ -8,7 +8,7 @@ module.exports = async function testDatabase() {
   const server = new PGLiteSocketServer({ db: engine, host: '127.0.0.1', port: 0, maxConnections: 10 });
   await server.start();
   const url = 'postgresql://postgres@' + server.getServerConn() + '/postgres';
-  const db = new PostgresService({ get: (key) => (key === 'database.url' ? url : false) });
+  const db = new PrismaService({ get: (key) => (key === 'database.url' ? url : false) });
   const init = db.onModuleInit.bind(db);
   const destroy = db.onModuleDestroy.bind(db);
   db.onModuleDestroy = async () => {

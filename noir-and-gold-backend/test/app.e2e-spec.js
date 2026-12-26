@@ -9,7 +9,7 @@ const request = require('supertest');
 const { AppModule } = require('../src/app.module');
 const { PRIVATE_EVENT_VENUES, ROLES } = require('../src/common/constants');
 const { MailService } = require('../src/mail/mail.service');
-const { PostgresService } = require('../src/database/postgres.service');
+const { PrismaService } = require('../src/database/prisma.service');
 const { UsersRepository } = require('../src/users/users.repository');
 const { AdminService } = require('../src/admin/admin.service');
 const { ReviewsService } = require('../src/reviews/reviews.service');
@@ -19,11 +19,7 @@ jest.setTimeout(30000);
 describe('NOIR & GOLD API (e2e)', () => {
   let app;
   async function reviewFixture(bookingRef, authorId) {
-    await app.get(PostgresService).query(
-      `INSERT INTO reservations(id,booking_ref,table_id,zone,reservation_date,reservation_time,party_size,guest_name,guest_email,status)
-      VALUES(gen_random_uuid(),$1,'table-1','Entrance','2020-01-01','19:00',2,'Guest','guest@example.com','cancelled')`,
-      [bookingRef],
-    );
+    await app.get(PrismaService).reservations.create({data:{id:require('node:crypto').randomUUID(),booking_ref:bookingRef,table_id:'table-1',zone:'Entrance',reservation_date:new Date('2020-01-01'),reservation_time:new Date('1970-01-01T19:00Z'),party_size:2,guest_name:'Guest',guest_email:'guest@example.com',status:'cancelled'}});
     return app
       .get(ReviewsService)
       .createReview(
@@ -39,7 +35,7 @@ describe('NOIR & GOLD API (e2e)', () => {
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(PostgresService)
+      .overrideProvider(PrismaService)
       .useValue(await testDatabase())
       .overrideProvider(MailService)
       .useValue({
@@ -211,16 +207,16 @@ describe('NOIR & GOLD API (e2e)', () => {
   });
 
   it('keeps seed data stable and rolls back failed transactions', async () => {
-    const db = app.get(PostgresService);
+    const db = app.get(PrismaService);
     await db.migrate({});
-    expect((await db.query('SELECT * FROM restaurant_tables')).rows).toHaveLength(13);
+    expect(await db.restaurant_tables.findMany()).toHaveLength(13);
     await expect(
-      db.transaction(async (client) => {
-        await client.query('UPDATE restaurant_tables SET capacity=99 WHERE number=1');
+      db.$transaction(async (client) => {
+        await client.restaurant_tables.update({where:{number:1},data:{capacity:99}});
         throw new Error('rollback');
       }),
     ).rejects.toThrow('rollback');
-    expect((await db.query('SELECT capacity FROM restaurant_tables WHERE number=1')).rows[0].capacity).toBe(
+    expect((await db.restaurant_tables.findUnique({where:{number:1}})).capacity).toBe(
       2,
     );
   });
@@ -255,11 +251,10 @@ describe('NOIR & GOLD API (e2e)', () => {
       expect(approved.status).toBe('approved');
       const { body: intent } = await deposit().expect(200);
       const result = await app
-        .get(PostgresService)
-        .query('SELECT status,amount::int FROM payments WHERE provider_intent_id=$1', [
-          intent.paymentIntentId,
-        ]);
-      expect(result.rows[0]).toEqual({ status: 'pending', amount: 1200 });
+        .get(PrismaService)
+        .payments.findUnique({where:{provider_intent_id:intent.paymentIntentId}});
+expect(result.status).toBe('pending');
+expect(Number(result.amount)).toBe(1200);
       const secret = process.env.STRIPE_WEBHOOK_SECRET;
       process.env.STRIPE_WEBHOOK_SECRET = 'test-only';
       try {

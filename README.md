@@ -8,6 +8,10 @@ The root command builds the frontend, checks the configured local PostgreSQL clu
 
 On another computer, run `npm run setup` to install both sets of dependencies. Configure the backend using its .env.example and provide a running PostgreSQL database. The automatic database startup only applies to the existing Windows cluster in the backend folder when its local port matches DATABASE_URL.
 
+## Database
+
+NestJS uses Prisma ORM with the existing PostgreSQL database. The backend install generates Prisma Client automatically. Keep your current `DATABASE_URL` and pgAdmin connection. See [database setup](noir-and-gold-backend/database/README.md) for migrations and tests.
+
 ## Use and develop
 
 - Click a dining chair in the 3D tour to approach that side of the table. Choose a date, Karachi time and party size. The reservation applies to the table. Sign in to confirm.

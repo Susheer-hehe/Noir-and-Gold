@@ -10,7 +10,7 @@
 
 const { Injectable } = require('@nestjs/common');
 const { calculateUnitPricing } = require('../common/pricing');
-const { PostgresService } = require('../database/postgres.service');
+const { PrismaService } = require('../database/prisma.service');
 
 const { list } = require('../database/records');
 class MenuService {
@@ -25,11 +25,15 @@ class MenuService {
    */
   async findAll({ course, tag } = {}) {
     const items = await list(
-      this.db,
-      `SELECT * FROM menu_items WHERE NOT is_deleted AND is_available
-      AND ($1::text IS NULL OR course=$1) AND ($2::text IS NULL OR dietary_tags ? $2)
-      ORDER BY created_at,id`,
-      [course, tag],
+      this.db.menu_items.findMany({
+        where: {
+          is_deleted: false,
+          is_available: true,
+          course,
+          dietary_tags: tag ? { array_contains: [tag] } : undefined,
+        },
+        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      }),
     );
     return items.map((item) => {
       const { unitPriceCents, discountPercent, unitSavingsCents } = calculateUnitPricing(
@@ -54,11 +58,13 @@ class MenuService {
 
   /** Find a single menu item by id (non-deleted). */
   async findOne(id) {
-    return (await list(this.db, 'SELECT * FROM menu_items WHERE id=$1 AND NOT is_deleted AND is_available', [id]))[0];
+    return (
+      await list(this.db.menu_items.findMany({ where: { id, is_deleted: false, is_available: true } }))
+    )[0];
   }
 }
 
 Injectable()(MenuService);
-Reflect.defineMetadata('design:paramtypes', [PostgresService], MenuService);
+Reflect.defineMetadata('design:paramtypes', [PrismaService], MenuService);
 
 module.exports = { MenuService };

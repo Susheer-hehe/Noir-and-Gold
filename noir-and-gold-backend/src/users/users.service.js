@@ -2,7 +2,7 @@
 
 const { BadRequestException, Injectable, NotFoundException } = require('@nestjs/common');
 const { UsersRepository } = require('./users.repository');
-const { PostgresService } = require('../database/postgres.service');
+const { PrismaService } = require('../database/prisma.service');
 
 const { orders } = require('../database/history');
 const { mapReservation } = require('../reservations/reservations.service');
@@ -72,10 +72,10 @@ class UsersService {
 
   async getBookingHistory(userId) {
     await this.findById(userId);
-    const { rows: reservationRows } = await this.database.query(
-      'SELECT * FROM reservations WHERE user_id = $1 ORDER BY reservation_date DESC, reservation_time DESC',
-      [userId],
-    );
+    const reservationRows = await this.database.reservations.findMany({
+      where: { user_id: userId },
+      orderBy: [{ reservation_date: 'desc' }, { reservation_time: 'desc' }],
+    });
     return {
       reservations: reservationRows.map(mapReservation),
       orders: await orders(this.database, { userId }),
@@ -89,6 +89,6 @@ class UsersService {
 }
 
 Injectable()(UsersService);
-Reflect.defineMetadata('design:paramtypes', [UsersRepository, PostgresService], UsersService);
+Reflect.defineMetadata('design:paramtypes', [UsersRepository, PrismaService], UsersService);
 
 module.exports = { UsersService };

@@ -3,7 +3,7 @@
 const { randomBytes, randomUUID } = require('node:crypto');
 const { BadRequestException, ConflictException, Injectable, NotFoundException } = require('@nestjs/common');
 const { RESERVATION_STATUS } = require('../common/constants');
-const { PostgresService } = require('../database/postgres.service');
+const { PrismaService } = require('../database/prisma.service');
 const { TablesService, mapTable } = require('../tables/tables.service');
 
 const restaurantClock = new Intl.DateTimeFormat('en-GB', {
@@ -28,7 +28,7 @@ const mapReservation = (r) => ({
     typeof r.reservation_date === 'string'
       ? r.reservation_date.slice(0, 10)
       : r.reservation_date.toISOString().slice(0, 10),
-  time: String(r.reservation_time).slice(0, 5),
+  time: timeOnly(r.reservation_time).slice(0, 5),
   partySize: r.party_size,
   specialRequests: r.special_requests,
   source: r.source,
@@ -37,7 +37,7 @@ const mapReservation = (r) => ({
   updatedAt: r.updated_at,
 });
 
-const { member } = require('../database/records');
+const { member, asTime, timeOnly } = require('../database/records');
 class ReservationsService {
   constructor(database, tablesService, mail) {
     this.mail = mail;
@@ -55,14 +55,12 @@ class ReservationsService {
 
   async _checkTable(client, { tableId, date, time, partySize }, ignoredBookingRef, allowCurrent = false) {
     this._assertFuture(date, time, allowCurrent);
-    const { rows } = await client.query('SELECT * FROM restaurant_tables WHERE id=$1 FOR UPDATE', [tableId]);
+    const rows = await client.$queryRaw`SELECT * FROM restaurant_tables WHERE id=${tableId} FOR UPDATE`;
     if (!rows[0]) throw new NotFoundException('Table not found.');
     const table = mapTable(rows[0]);
     if (partySize > table.capacity)
       throw new BadRequestException(`This table seats up to ${table.capacity} guests.`);
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-      JSON.stringify([table.zone, date, time]),
-    ]);
+    await client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${JSON.stringify([table.zone, date, time])}))`;
     const status = await this.tablesService.getTableStatus(table, date, time, ignoredBookingRef, client);
     if (status !== 'available')
       throw new ConflictException(
@@ -74,7 +72,7 @@ class ReservationsService {
   }
 
   async create(details, requestUser) {
-    const result = await this.database.transaction((client) => this.book(client, details, requestUser));
+    const result = await this.database.$transaction((client) => this.book(client, details, requestUser));
     await this.mail.sendReservationConfirmation?.(result);
     return result;
   }
@@ -88,34 +86,32 @@ class ReservationsService {
     if (quote) return Math.round(table.minimumSpend * 20) / 100;
     const bookingRef = `NG-${randomBytes(16).toString('hex').toUpperCase()}`;
     try {
-      const { rows } = await client.query(
-        `INSERT INTO reservations (id,booking_ref,table_id,user_id,guest_name,guest_email,dietary_preference,zone,reservation_date,reservation_time,party_size,special_requests,source)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10::time,$11,$12,$13) RETURNING *`,
-        [
-          randomUUID(),
-          bookingRef,
-          tableId,
-          user?.id || null,
-          guestName,
-          user?.email || details.guestEmail?.toLowerCase(),
-          user?.dietaryPreference || null,
-          table.zone,
-          date,
-          time,
-          partySize,
-          specialRequests.trim(),
-          user ? 'online' : details.source || 'walk-in',
-        ],
-      );
+      const row = await client.reservations.create({
+        data: {
+          id: randomUUID(),
+          booking_ref: bookingRef,
+          table_id: tableId,
+          user_id: user?.id,
+          guest_name: guestName,
+          guest_email: user?.email || details.guestEmail?.toLowerCase(),
+          dietary_preference: user?.dietaryPreference,
+          zone: table.zone,
+          reservation_date: new Date(date),
+          reservation_time: asTime(time),
+          party_size: partySize,
+          special_requests: specialRequests.trim(),
+          source: user ? 'online' : details.source || 'walk-in',
+        },
+      });
       return {
-        ...mapReservation(rows[0]),
+        ...mapReservation(row),
         table: table.number,
         message: user
           ? `Welcome back, ${user.fullName}. Your reservation is confirmed.`
           : 'Your reservation is confirmed.',
       };
     } catch (error) {
-      if (error.code === '23505')
+      if (error.code === 'P2002')
         throw new ConflictException('This table is already reserved for the selected date and time.');
       throw error;
     }
@@ -132,11 +128,9 @@ class ReservationsService {
     return reservation;
   }
   async findReservation(bookingRef) {
-    const { rows } = await this.database.query('SELECT * FROM reservations WHERE booking_ref=$1', [
-      bookingRef,
-    ]);
-    if (!rows[0]) throw new NotFoundException('Reservation not found.');
-    return mapReservation(rows[0]);
+    const row = await this.database.reservations.findUnique({ where: { booking_ref: bookingRef } });
+    if (!row) throw new NotFoundException('Reservation not found.');
+    return mapReservation(row);
   }
 
   async update(bookingRef, details, user) {
@@ -147,10 +141,9 @@ class ReservationsService {
       Object.keys(details).length === 0
     )
       throw new BadRequestException('Provide at least one reservation field to update in a JSON object.');
-    return this.database.transaction(async (client) => {
-      const { rows } = await client.query('SELECT * FROM reservations WHERE booking_ref=$1 FOR UPDATE', [
-        bookingRef,
-      ]);
+    return this.database.$transaction(async (client) => {
+      const rows =
+        await client.$queryRaw`SELECT * FROM reservations WHERE booking_ref=${bookingRef} FOR UPDATE`;
       if (!rows[0]) throw new NotFoundException('Reservation not found.');
       const old = mapReservation(rows[0]);
       this.checkOwner(old, user);
@@ -163,34 +156,33 @@ class ReservationsService {
         partySize: details.partySize ?? old.partySize,
       };
       const table = await this._checkTable(client, input, bookingRef, user.role === 'admin');
-      const { rows: updated } = await client.query(
-        `UPDATE reservations SET table_id=$2,zone=$3,reservation_date=$4::date,reservation_time=$5::time,party_size=$6,special_requests=$7,updated_at=now() WHERE booking_ref=$1 RETURNING *`,
-        [
-          bookingRef,
-          input.tableId,
-          table.zone,
-          input.date,
-          input.time,
-          input.partySize,
-          (details.specialRequests ?? old.specialRequests ?? '').trim(),
-        ],
+      return mapReservation(
+        await client.reservations.update({
+          where: { booking_ref: bookingRef },
+          data: {
+            table_id: input.tableId,
+            zone: table.zone,
+            reservation_date: new Date(input.date),
+            reservation_time: asTime(input.time),
+            party_size: input.partySize,
+            special_requests: (details.specialRequests ?? old.specialRequests ?? '').trim(),
+            updated_at: new Date(),
+          },
+        }),
       );
-      return mapReservation(updated[0]);
     });
   }
 
   async cancel(bookingRef, user) {
     await this.get(bookingRef, user);
-    const { rows } = await this.database.query(
-      'UPDATE reservations SET status=$2,updated_at=now() WHERE booking_ref=$1 AND status=$3 AND ($4::boolean OR user_id=$5) RETURNING *',
-      [
-        bookingRef,
-        RESERVATION_STATUS.CANCELLED,
-        RESERVATION_STATUS.CONFIRMED,
-        user.role === 'admin',
-        user.userId,
-      ],
-    );
+    const rows = await this.database.reservations.updateManyAndReturn({
+      where: {
+        booking_ref: bookingRef,
+        status: RESERVATION_STATUS.CONFIRMED,
+        user_id: user.role === 'admin' ? undefined : user.userId,
+      },
+      data: { status: RESERVATION_STATUS.CANCELLED, updated_at: new Date() },
+    });
     if (rows[0]) {
       const result = mapReservation(rows[0]);
       this.mail.sendReservationCancellation?.(result);
@@ -205,7 +197,7 @@ class ReservationsService {
 Injectable()(ReservationsService);
 Reflect.defineMetadata(
   'design:paramtypes',
-  [PostgresService, TablesService, require('../mail/mail.service').MailService],
+  [PrismaService, TablesService, require('../mail/mail.service').MailService],
   ReservationsService,
 );
 module.exports = { ReservationsService, mapReservation };

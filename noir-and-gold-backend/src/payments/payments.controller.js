@@ -18,13 +18,9 @@ class PaymentsController {
   async safepayCheck(body, req) {
     const gateway = this.paymentsService.safepay;
     if (!gateway) throw new BadRequestException('Safepay disabled.');
-    const {
-      rows: [payment],
-    } = await this.paymentsService.db.query(
-      'SELECT intent_id FROM online_checkouts WHERE id::text=$1 AND (user_id IS NULL OR user_id=$3) UNION ALL ' +
-        'SELECT p.provider_intent_id FROM payments p JOIN event_requests e ON p.event_id=e.id WHERE e.id::text=$2 AND e.user_id=$3',
-      [body?.checkoutId, body?.eventId, req.user?.userId],
-    );
+    const [payment] = await this.paymentsService.db
+      .$queryRaw`SELECT intent_id FROM online_checkouts WHERE id::text=${body?.checkoutId ?? null} AND (user_id IS NULL OR user_id=${req.user?.userId ?? null}) UNION ALL
+SELECT p.provider_intent_id FROM payments p JOIN event_requests e ON p.event_id=e.id WHERE e.id::text=${body?.eventId ?? null} AND e.user_id=${req.user?.userId ?? null}`;
     if (!payment?.intent_id?.startsWith('track_')) throw new BadRequestException('Unknown Safepay checkout.');
     await gateway.verify(payment.intent_id);
     return { checked: true };

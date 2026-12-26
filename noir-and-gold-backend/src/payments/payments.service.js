@@ -1,4 +1,5 @@
 'use strict';
+const { pendingIntent, lockPayment } = require('./payment-store');
 const { randomUUID, createHmac, timingSafeEqual } = require('node:crypto');
 const {
   Injectable,
@@ -6,7 +7,7 @@ const {
   ForbiddenException,
   ServiceUnavailableException,
 } = require('@nestjs/common');
-const { PostgresService } = require('../database/postgres.service');
+const { PrismaService } = require('../database/prisma.service');
 const { MailService } = require('../mail/mail.service');
 const { one } = require('../database/records');
 
@@ -55,12 +56,11 @@ class PaymentsService {
   }
 
   createIntent({ eventId, eventRef }, user) {
-    return this.db.transaction(async (db) => {
+    return this.db.$transaction(async (db) => {
       const event = await one(
-        db,
-        `SELECT * FROM event_requests WHERE NOT is_deleted AND
-        (id::text=$1 OR event_ref=$2) FOR UPDATE`,
-        [eventId, eventRef],
+        db.$queryRaw`SELECT * FROM event_requests WHERE NOT is_deleted AND (id::text=${eventId ?? null} OR event_ref=${eventRef ?? null}) FOR UPDATE`.then(
+          (rows) => rows[0],
+        ),
       );
       if (event.userId ? user?.userId !== event.userId : event.eventRef !== eventRef)
         throw new ForbiddenException();
@@ -84,12 +84,7 @@ class PaymentsService {
       throw new ServiceUnavailableException('Stripe requires matching keys and a webhook signing secret.');
     if (!configured && process.env.NODE_ENV === 'production')
       throw new ServiceUnavailableException('Stripe is unconfigured.');
-    const { rows } = await db.query(
-      `SELECT provider_intent_id FROM payments WHERE event_id=$1
-      AND status='pending' AND (left(provider_intent_id,8)='pi_mock_')=$2 ORDER BY created_at DESC LIMIT 1`,
-      [event.id, !configured],
-    );
-    const prior = rows[0]?.provider_intent_id;
+    const prior = await pendingIntent(db, event.id, !configured);
     const amount = Math.round(event.depositAmount * 100);
     let intent;
     if (configured) {
@@ -115,11 +110,15 @@ class PaymentsService {
       intent = { id, client_secret: id + '_secret_mock' };
     }
     if (!prior)
-      await db.query(
-        `INSERT INTO payments(id,event_id,provider_intent_id,amount,status)
-      VALUES ($1,$2,$3,$4,'pending')`,
-        [randomUUID(), event.id, intent.id, event.depositAmount],
-      );
+      await db.payments.create({
+        data: {
+          id: randomUUID(),
+          event_id: event.id,
+          provider_intent_id: intent.id,
+          amount: event.depositAmount,
+          status: 'pending',
+        },
+      });
     return {
       clientSecret: intent.client_secret,
       paymentIntentId: intent.id,
@@ -132,9 +131,11 @@ class PaymentsService {
   }
 
   async refund(db, eventId) {
-    const payment = await one(db, "SELECT * FROM payments WHERE event_id=$1 AND status='paid' FOR UPDATE", [
-      eventId,
-    ]);
+    const payment = await one(
+      db.$queryRaw`SELECT * FROM payments WHERE event_id=${eventId}::uuid AND status='paid' FOR UPDATE`.then(
+        (rows) => rows[0],
+      ),
+    );
     if (payment.refundId) return;
     if (payment.providerIntentId.startsWith('track_'))
       throw new BadRequestException(
@@ -147,16 +148,16 @@ class PaymentsService {
     );
     if (!['succeeded', 'pending', 'requires_action'].includes(refund.status))
       throw new ServiceUnavailableException('Refund failed.');
-    await db.query('UPDATE payments SET refund_id=$2 WHERE id=$1', [payment.id, refund.id]);
+    await db.payments.update({ where: { id: payment.id }, data: { refund_id: refund.id } });
     if (refund.status === 'succeeded') await this.setStatus(db, payment.id, eventId, 'refunded');
   }
 
   async setStatus(db, id, eventId, status) {
-    await db.query('UPDATE payments SET status=$2,updated_at=now() WHERE id=$1', [id, status]);
-    await db.query('UPDATE event_requests SET payment_status=$2,updated_at=now() WHERE id=$1', [
-      eventId,
-      status,
-    ]);
+    await db.payments.update({ where: { id }, data: { status, updated_at: new Date() } });
+    await db.event_requests.update({
+      where: { id: eventId },
+      data: { payment_status: status, updated_at: new Date() },
+    });
   }
 
   async webhook(raw, signature = '') {
@@ -179,32 +180,18 @@ class PaymentsService {
     const paid = type === 'payment_intent.succeeded';
     if (!paid && type !== 'charge.refunded' && type !== 'refund.updated') return { received: true };
     const obj = data.object;
-    const receipt = await this.db.transaction(async (db) => {
-      const inserted = await db.query(
-        'INSERT INTO stripe_events(id) VALUES ($1) ON CONFLICT DO NOTHING RETURNING id',
-        [id],
-      );
-      if (!inserted.rowCount) return;
+    const receipt = await this.db.$transaction(async (db) => {
+      const inserted = await db.stripe_events.createMany({ data: [{ id }], skipDuplicates: true });
+      if (!inserted.count) return;
       const checkout = await settle(this, db, type, obj);
       if (checkout) return checkout;
-      const {
-        rows: [row],
-      } = await db.query(
-        `SELECT e.*,p.id AS payment_id,p.status AS state,p.amount,p.refund_id
-        FROM event_requests e JOIN payments p ON p.event_id=e.id WHERE p.provider_intent_id=$1 FOR UPDATE OF e,p`,
-        [paid ? obj.id : obj.payment_intent],
-      );
+      const row = await lockPayment(db, paid ? obj.id : obj.payment_intent);
       if (!row) throw new BadRequestException('Unknown payment.');
       if (type === 'charge.refunded' && obj.amount_refunded !== obj.amount) return;
       if (type === 'refund.updated' && obj.status !== 'succeeded') {
         if (['failed', 'canceled'].includes(obj.status) && row.refund_id === obj.id) {
-          await db.query('UPDATE payments SET refund_id=NULL WHERE id=$1', [row.payment_id]);
-          await db.query("UPDATE payments SET status='failed',updated_at=now() WHERE id=$1", [
-            row.payment_id,
-          ]);
-          await db.query("UPDATE event_requests SET payment_status='failed',updated_at=now() WHERE id=$1", [
-            row.id,
-          ]);
+          await db.payments.update({ where: { id: row.payment_id }, data: { refund_id: null } });
+          await this.setStatus(db, row.payment_id, row.id, 'failed');
           return { row, status: 'refund failed' };
         }
         return;
@@ -219,12 +206,11 @@ class PaymentsService {
       let status = paid ? 'paid' : 'refunded';
       await this.setStatus(db, row.payment_id, row.id, status);
       if (paid && row.status === 'approved' && !row.is_deleted) {
-        await db.query("UPDATE event_requests SET status='confirmed' WHERE id=$1", [row.id]);
+        await db.event_requests.update({ where: { id: row.id }, data: { status: 'confirmed' } });
         row.status = 'confirmed';
       } else if (paid) {
         await this.refund(db, row.id);
-        status = (await one(db, 'SELECT payment_status FROM event_requests WHERE id=$1', [row.id]))
-          .paymentStatus;
+        status = (await one(db.event_requests.findUnique({ where: { id: row.id } }))).paymentStatus;
       }
       return { row, status };
     });
@@ -236,7 +222,7 @@ class PaymentsService {
 Injectable()(PaymentsService);
 Reflect.defineMetadata(
   'design:paramtypes',
-  [PostgresService, MailService, OrdersService, ReservationsService],
+  [PrismaService, MailService, OrdersService, ReservationsService],
   PaymentsService,
 );
 module.exports = { PaymentsService };

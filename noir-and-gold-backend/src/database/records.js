@@ -11,51 +11,52 @@ const fields = {
   reviews: 'is_approved is_deleted',
 };
 const camel = (key) => key.replace(/_(.)/g, (_, c) => c.toUpperCase());
-const numbers = new Set([
-  'price',
-  'member_discount_percent',
-  'minimum_spend',
-  'deposit_amount',
-  'discount_percent',
-  'original_total',
-  'final_total',
-  'discount_applied',
-]);
+const { Prisma } = require('@prisma/client');
+const dateOnly = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v);
+const timeOnly = (v) => (v instanceof Date ? v.toISOString().slice(11, 19) : v);
+const asTime = (v) => (v ? new Date('1970-01-01T' + v + 'Z') : null);
 function record(row) {
   if (!row) return null;
   return Object.fromEntries(
-    Object.entries(row).map(([key, value]) => [camel(key), numbers.has(key) ? Number(value) : value]),
+    Object.entries(row).map(([key, v]) => [
+      camel(key),
+      key.endsWith('_date')
+        ? dateOnly(v)
+        : key.endsWith('_time')
+          ? timeOnly(v)
+          : Prisma.Decimal.isDecimal(v)
+            ? Number(v)
+            : v,
+    ]),
   );
 }
-async function list(db, sql, params) {
-  return (await db.query(sql, params)).rows.map(record);
+async function list(query) {
+  return (await query).map(record);
 }
-async function one(db, sql, params) {
-  const result = record((await db.query(sql, params)).rows[0]);
-  if (!result) throw new NotFoundException('Record not found.');
-  return result;
+async function one(query) {
+  const row = await query;
+  if (!row) throw new NotFoundException('Record not found.');
+  return record(row);
 }
 async function save(db, table, data, id) {
-  const keys = fields[table].split(' ').filter((k) => data[camel(k)] !== undefined);
-  const values = keys.map((k) =>
-    ['dietary_tags', 'zones', 'shifts'].includes(k) ? JSON.stringify(data[camel(k)]) : data[camel(k)],
-  );
-  const args = keys.map((_, i) => '$' + (i + 2));
+  const values = {};
+  for (const k of fields[table].split(' ')) {
+    const v = data[camel(k)];
+    if (v !== undefined) values[k] = k.endsWith('_date') ? new Date(v) : v;
+  }
   try {
-    if (id === undefined) {
-      return await one(db, `INSERT INTO ${table} (id,${keys}) VALUES ($1,${args}) RETURNING *`, [
-        data.id,
-        ...values,
-      ]);
-    }
-    const set = keys.map((k, i) => k + '=' + args[i]);
-    if (table !== 'restaurant_tables') set.push('updated_at=now()');
-    if (!set.length) throw new BadRequestException('Provide fields to update.');
-    const active = table === 'reviews' ? ' AND NOT is_deleted' : '';
-    return await one(db, `UPDATE ${table} SET ${set} WHERE id=$1${active} RETURNING *`, [id, ...values]);
+    if (id === undefined) return await one(db[table].create({ data: { id: data.id, ...values } }));
+    if (table !== 'restaurant_tables') values.updated_at = new Date();
+    if (!Object.keys(values).length) throw new BadRequestException('Provide fields to update.');
+    const where = table === 'reviews' ? { id, is_deleted: false } : { id };
+    return await one(db[table].update({ where, data: values }));
   } catch (e) {
-    if (e.code === '23505') throw new ConflictException('This record already exists.');
-    if (['23514', '23502', '22003', '22007', '22008', '22P02'].includes(e.code))
+    if (e.code === 'P2025') throw new NotFoundException('Record not found.');
+    if (e.code === 'P2002') throw new ConflictException('This record already exists.');
+    if (
+      e instanceof Prisma.PrismaClientValidationError ||
+      ['P2000', 'P2011', 'P2004', 'P2020', 'P2023'].includes(e.code)
+    )
       throw new BadRequestException('Invalid record values.');
     throw e;
   }
@@ -63,9 +64,9 @@ async function save(db, table, data, id) {
 async function member(db, user) {
   if (user)
     return one(
-      db,
-      'SELECT id,full_name,email,role,dietary_preference FROM users WHERE id=$1 AND is_active FOR SHARE',
-      [user.userId],
+      db.$queryRaw`SELECT id,full_name,email,role,dietary_preference FROM users WHERE id=${user.userId} AND is_active FOR SHARE`.then(
+        (rows) => rows[0],
+      ),
     );
 }
-module.exports = { record, list, one, save, member };
+module.exports = { dateOnly, timeOnly, asTime, record, list, one, save, member };

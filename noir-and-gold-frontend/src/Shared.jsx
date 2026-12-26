@@ -20,9 +20,17 @@ export function useData(path) {
       live = false;
     };
   }, [path, api, version]);
-  return state.path === path && state.api === api && state.version === version
-    ? state
-    : {};
+  // Preserve the list and scroll position while refreshing the same request.
+  if (state.path !== path || state.api !== api) return {};
+  if (state.error && state.version !== version) return {};
+  function updateData(change) {
+    set((current) =>
+      current.path === path && current.api === api && current.data
+        ? { ...current, data: change(current.data) }
+        : current,
+    );
+  }
+  return { ...state, updateData };
 }
 export function Empty({ title, hint, action, onClick, icon: Icon = Search }) {
   return (
@@ -60,7 +68,7 @@ export function Result({ state, children, empty }) {
     );
   return children(state.data);
 }
-export function Action({ run, children, ...props }) {
+export function Action({ run, children, pending = "Working…", ...props }) {
   const [busy, set] = useState(false),
     { notify } = useApp();
   return (
@@ -68,19 +76,20 @@ export function Action({ run, children, ...props }) {
       type="button"
       {...props}
       disabled={busy || props.disabled}
+      aria-busy={busy}
       onClick={async () => {
         notify("");
         set(true);
         try {
           await run();
         } catch (e) {
-          notify(e.message);
+          notify(e.message, "error");
         } finally {
           set(false);
         }
       }}
     >
-      {busy ? "Working…" : children}
+      {busy ? pending : children}
     </button>
   );
 }

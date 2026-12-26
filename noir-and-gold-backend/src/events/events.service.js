@@ -7,8 +7,8 @@ const {
   ForbiddenException,
 } = require('@nestjs/common');
 const { randomUUID } = require('node:crypto');
-const { PostgresService } = require('../database/postgres.service');
-const { one, list, save, member, record } = require('../database/records');
+const { PrismaService } = require('../database/prisma.service');
+const { one, list, asTime, member } = require('../database/records');
 const { MailService } = require('../mail/mail.service');
 const { randomBytes } = require('node:crypto');
 function shape({ preferredDate, preferredTime, cateringNotes, paymentStatus, ...row }) {
@@ -24,8 +24,7 @@ function shape({ preferredDate, preferredTime, cateringNotes, paymentStatus, ...
   };
 }
 function authorize(event, user) {
-  if (!user || (event.userId !== user.userId))
-    throw new ForbiddenException('Access denied.');
+  if (!user || event.userId !== user.userId) throw new ForbiddenException('Access denied.');
 }
 
 class EventsService {
@@ -36,30 +35,28 @@ class EventsService {
   }
 
   async create(data, user) {
-    const event = await this.db.transaction(async (db) => {
+    const event = await this.db.$transaction(async (db) => {
       const owner = await member(db, user);
       const name = owner?.fullName || data.guestName || data.contactName;
       const email = owner?.email || data.guestEmail || data.contactEmail;
       if (!name || !email) throw new BadRequestException('Contact details required.');
       return shape(
         await one(
-          db,
-          `INSERT INTO event_requests(id,event_ref,user_id,contact_name,contact_email,
-        venue,event_type,preferred_date,preferred_time,guest_count,catering_notes)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-          [
-            randomUUID(),
-            'EVT-' + randomBytes(16).toString('hex').toUpperCase(),
-            owner?.id,
-            name.trim(),
-            email.toLowerCase(),
-            data.venue,
-            data.eventType || 'Private Dining',
-            data.date,
-            data.time,
-            data.guestCount,
-            data.specialRequests ?? data.notes ?? '',
-          ],
+          db.event_requests.create({
+            data: {
+              id: randomUUID(),
+              event_ref: 'EVT-' + randomBytes(16).toString('hex').toUpperCase(),
+              user_id: owner?.id,
+              contact_name: name.trim(),
+              contact_email: email.toLowerCase(),
+              venue: data.venue,
+              event_type: data.eventType || 'Private Dining',
+              preferred_date: new Date(data.date),
+              preferred_time: asTime(data.time),
+              guest_count: data.guestCount,
+              catering_notes: data.specialRequests ?? data.notes ?? '',
+            },
+          }),
         ),
       );
     });
@@ -75,23 +72,26 @@ class EventsService {
     if (!user) return [];
     return (
       await list(
-        this.db,
-        `SELECT * FROM event_requests WHERE NOT is_deleted AND ($1 OR user_id=$2)
-      AND ($3::text IS NULL OR status=$3) AND ($4::text IS NULL OR venue=$4) ORDER BY created_at`,
-        [management && user.role === 'admin', user.userId, status, venue],
+        this.db.event_requests.findMany({
+          where: {
+            is_deleted: false,
+            user_id: management && user.role === 'admin' ? undefined : user.userId,
+            status,
+            venue,
+          },
+          orderBy: { created_at: 'asc' },
+        }),
       )
     ).map(shape);
   }
   async findOne(id, user) {
-    const event = shape(
-      await one(this.db, 'SELECT * FROM event_requests WHERE id=$1 AND NOT is_deleted', [id]),
-    );
+    const event = shape(await one(this.db.event_requests.findUnique({ where: { id, is_deleted: false } })));
     if (user?.role !== 'admin') authorize(event, user);
     return event;
   }
   async findByRef(ref) {
     return shape(
-      await one(this.db, 'SELECT * FROM event_requests WHERE event_ref=$1 AND NOT is_deleted', [ref]),
+      await one(this.db.event_requests.findUnique({ where: { event_ref: ref, is_deleted: false } })),
     );
   }
   updateStatus(id, status) {
@@ -100,9 +100,13 @@ class EventsService {
     return this.update(id, { status }, { role: 'admin' }, false, true);
   }
   async update(id, changes, user, cancel = false, management = false) {
-    const { event, changed } = await this.db.transaction(async (db) => {
+    const { event, changed } = await this.db.$transaction(async (db) => {
       const old = shape(
-        await one(db, 'SELECT * FROM event_requests WHERE id=$1 AND NOT is_deleted FOR UPDATE', [id]),
+        await one(
+          db.$queryRaw`SELECT * FROM event_requests WHERE id=${id}::uuid AND NOT is_deleted FOR UPDATE`.then(
+            (rows) => rows[0],
+          ),
+        ),
       );
       if (management) {
         if (user.role !== 'admin') throw new ForbiddenException();
@@ -114,18 +118,34 @@ class EventsService {
       }
       const { venue, date, time, guestCount, eventType, specialRequests } = { ...old, ...changes };
       // Older admin clients use "confirmed" to request approval.
-      const status = changes.status === 'confirmed' && old.status !== 'confirmed'
-        ? 'approved' : changes.status ?? old.status;
+      const status =
+        changes.status === 'confirmed' && old.status !== 'confirmed'
+          ? 'approved'
+          : (changes.status ?? old.status);
       if (['approved', 'confirmed'].includes(status)) {
         if (!time) throw new BadRequestException('Set a time before approving the event.');
-        await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [JSON.stringify([venue, date, time])]);
-        const conflicts = await db.query(
-          `SELECT 1 FROM reservations WHERE zone=$1 AND reservation_date=$2 AND reservation_time=$3 AND status IN ('confirmed','seated')
-          UNION ALL SELECT 1 FROM event_requests WHERE venue=$1 AND preferred_date=$2 AND preferred_time=$3
-          AND id<>$4 AND status IN ('approved','confirmed') AND NOT is_deleted`,
-          [venue, date, time, id],
-        );
-        if (conflicts.rows.length) throw new ConflictException('Venue already booked.');
+        await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${JSON.stringify([venue, date, time])}))`;
+        if (
+          (await db.reservations.findFirst({
+            where: {
+              zone: venue,
+              reservation_date: new Date(date),
+              reservation_time: asTime(time),
+              status: { in: ['confirmed', 'seated'] },
+            },
+          })) ||
+          (await db.event_requests.findFirst({
+            where: {
+              venue,
+              preferred_date: new Date(date),
+              preferred_time: asTime(time),
+              id: { not: id },
+              status: { in: ['approved', 'confirmed'] },
+              is_deleted: false,
+            },
+          }))
+        )
+          throw new ConflictException('Venue already booked.');
       }
       const changed = old.status !== status;
       if (
@@ -134,15 +154,27 @@ class EventsService {
         !(['approved', 'confirmed'].includes(old.status) && ['withdrawn', 'declined'].includes(status))
       )
         throw new BadRequestException('Invalid event transition.');
-      if (['approved', 'confirmed'].includes(old.status) && (guestCount !== old.guestCount || venue !== old.venue))
+      if (
+        ['approved', 'confirmed'].includes(old.status) &&
+        (guestCount !== old.guestCount || venue !== old.venue)
+      )
         throw new BadRequestException('Deposit terms are locked.');
       if (changed && old.paymentStatus === 'paid') await this.payments.refund(db, id);
       const event = shape(
         await one(
-          db,
-          `UPDATE event_requests SET venue=$2,preferred_date=$3,preferred_time=$4,status=$5,
-        guest_count=$6,event_type=$7,catering_notes=$8,updated_at=now() WHERE id=$1 RETURNING *`,
-          [id, venue, date, time, status, guestCount, eventType, specialRequests],
+          db.event_requests.update({
+            where: { id },
+            data: {
+              venue,
+              preferred_date: new Date(date),
+              preferred_time: asTime(time),
+              status,
+              guest_count: guestCount,
+              event_type: eventType,
+              catering_notes: specialRequests,
+              updated_at: new Date(),
+            },
+          }),
         ),
       );
       return { event, changed };
@@ -163,7 +195,7 @@ class EventsService {
 Injectable()(EventsService);
 Reflect.defineMetadata(
   'design:paramtypes',
-  [PostgresService, MailService, require('../payments/payments.service').PaymentsService],
+  [PrismaService, MailService, require('../payments/payments.service').PaymentsService],
   EventsService,
 );
 module.exports = { EventsService };

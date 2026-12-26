@@ -1,18 +1,18 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
-const { Client } = require('pg');
+const {PrismaClient}=require('@prisma/client');const {PrismaPg}=require('@prisma/adapter-pg');
 require('dotenv').config();
 async function main() {
   const url = new URL(process.env.DATABASE_URL);
   assert.equal(url.hostname, '127.0.0.1');
-  const db = new Client({ connectionString: url.href });
-  await db.connect();
+  const db = new PrismaClient({adapter:new PrismaPg({connectionString:url.href})});
+  await db.$connect();
   const schema = 'http_' + randomBytes(12).toString('hex');
-  await db.query('CREATE SCHEMA ' + schema);
+  await db.$executeRawUnsafe('CREATE SCHEMA ' + schema);
   let app;
   try {
-    url.searchParams.set('options', '-c search_path=' + schema);
+    url.searchParams.set('schema',schema);
     const password = randomBytes(16).toString('hex') + 'Z9!';
     Object.assign(process.env, {
       DATABASE_URL: url.href,
@@ -100,8 +100,11 @@ async function main() {
     assert.ok((await get('menu')).items.some((m) => m.id === menuItemId));
     await post('menu/favourites', { menuItemId });
     await get('menu/favourites');
-    await patch('menu/favourites/' + menuItemId, { note: 'Nice' });
+    const updatedFavourite = await patch('menu/favourites/' + menuItemId, { note: 'Nice' });
+    assert.equal(updatedFavourite.note, 'Nice');
+    assert.equal((await get('menu/favourites'))[0].menuItemId, menuItemId);
     await del('menu/favourites/' + menuItemId);
+    assert.deepEqual(await get('menu/favourites'), []);
     const booking = { tableId: tables[0].id, date, time, partySize: 2 };
     const { bookingRef } = await post('reservations', booking);
     await call('POST', 'reservations', booking, token, 409);
@@ -234,8 +237,8 @@ async function main() {
     console.log('Passed 58 HTTP routes and 401, 403, 409 checks.');
   } finally {
     await app?.close();
-    await db.query('DROP SCHEMA ' + schema + ' CASCADE');
-    await db.end();
+    await db.$executeRawUnsafe('DROP SCHEMA ' + schema + ' CASCADE');
+    await db.$disconnect();
   }
 }
 main().catch((e) => {

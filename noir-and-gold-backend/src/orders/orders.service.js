@@ -4,7 +4,7 @@ const { randomUUID } = require('node:crypto');
 const { BadRequestException, ConflictException, Injectable, NotFoundException } = require('@nestjs/common');
 const { ROLES } = require('../common/constants');
 const { calculateUnitPricing } = require('../common/pricing');
-const { PostgresService } = require('../database/postgres.service');
+const { PrismaService } = require('../database/prisma.service');
 
 const { member, list } = require('../database/records');
 class OrdersService {
@@ -13,7 +13,7 @@ class OrdersService {
   }
 
   create(details, requestUser) {
-    return this.db.transaction((db) => this.placeOrder(db, details, requestUser));
+    return this.db.$transaction((db) => this.placeOrder(db, details, requestUser));
   }
 
   async placeOrder(db, details, requestUser, quote = false) {
@@ -25,10 +25,9 @@ class OrdersService {
     const isMember = user?.role === ROLES.MEMBER;
     let originalTotalCents = 0;
     let savedCents = 0;
+    const ids = details.items.map((item) => item.menuItemId);
     const dishes = await list(
-      db,
-      'SELECT * FROM menu_items WHERE id=ANY($1::text[]) AND NOT is_deleted FOR SHARE',
-      [details.items.map((item) => item.menuItemId)],
+      db.$queryRaw`SELECT * FROM menu_items WHERE id=ANY(${ids}::text[]) AND NOT is_deleted FOR SHARE`,
     );
     const items = details.items.map(({ menuItemId, quantity }) => {
       const menuItem = dishes.find((dish) => dish.id === menuItemId);
@@ -84,38 +83,33 @@ class OrdersService {
 
     if (originalTotalCents > 999999999999) throw new BadRequestException('Order total is too large.');
     if (quote) return order.finalTotal;
-    await db.query(
-      `INSERT INTO orders(id,user_id,guest_name,guest_email,dietary_preference,original_total,discount_applied,final_total,created_at,updated_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)`,
-      [
-        order.id,
-        order.userId,
-        order.guestName,
-        order.guestEmail,
-        order.dietaryPreference,
-        order.originalTotal,
-        order.discountApplied,
-        order.finalTotal,
-        now,
-      ],
-    );
-    for (const line of items) {
-      await db.query(
-        `INSERT INTO order_items(order_id,menu_item_id,item_name,quantity,unit_price,discount_percent,original_total,discount_saved,final_total)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [
-          order.id,
-          line.menuItemId,
-          line.name,
-          line.quantity,
-          line.unitPrice,
-          line.discountPercent,
-          line.originalTotal,
-          line.memberDiscountSaved,
-          line.finalTotal,
-        ],
-      );
-    }
+    await db.orders.create({
+      data: {
+        id: order.id,
+        user_id: order.userId,
+        guest_name: order.guestName,
+        guest_email: order.guestEmail,
+        dietary_preference: order.dietaryPreference,
+        original_total: order.originalTotal,
+        discount_applied: order.discountApplied,
+        final_total: order.finalTotal,
+        created_at: now,
+        updated_at: now,
+      },
+    });
+    await db.order_items.createMany({
+      data: items.map((line) => ({
+        order_id: order.id,
+        menu_item_id: line.menuItemId,
+        item_name: line.name,
+        quantity: line.quantity,
+        unit_price: line.unitPrice,
+        discount_percent: line.discountPercent,
+        original_total: line.originalTotal,
+        discount_saved: line.memberDiscountSaved,
+        final_total: line.finalTotal,
+      })),
+    });
     let message = 'Your order is confirmed.';
     if (isMember) {
       message =
@@ -128,6 +122,6 @@ class OrdersService {
 }
 
 Injectable()(OrdersService);
-Reflect.defineMetadata('design:paramtypes', [PostgresService], OrdersService);
+Reflect.defineMetadata('design:paramtypes', [PrismaService], OrdersService);
 
 module.exports = { OrdersService };

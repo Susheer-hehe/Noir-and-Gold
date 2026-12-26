@@ -2,8 +2,17 @@
 
 const { isISO8601 } = require('class-validator');
 const { Injectable, BadRequestException } = require('@nestjs/common');
-const { PostgresService } = require('../database/postgres.service');
+const { PrismaService } = require('../database/prisma.service');
 
+const { asTime } = require('../database/records');
+function eventSlot(date, time) {
+  return {
+    preferred_date: new Date(date),
+    preferred_time: asTime(time),
+    status: { in: ['approved', 'confirmed'] },
+    is_deleted: false,
+  };
+}
 const mapTable = (r) => ({
   id: r.id,
   number: r.number,
@@ -21,14 +30,24 @@ class TablesService {
   }
 
   async getTableStatus(table, date, time, ignoredBookingRef, client = this.database) {
-    const { rows } = await client.query(
-      `SELECT EXISTS (SELECT 1 FROM reservations WHERE table_id=$1 AND reservation_date=$2::date
-       AND reservation_time=$3::time AND status IN ('confirmed','seated') AND ($4::text IS NULL OR booking_ref<>$4))
-       OR EXISTS (SELECT 1 FROM event_requests WHERE venue=$5 AND preferred_date=$2::date
-       AND preferred_time=$3::time AND status IN ('approved','confirmed') AND NOT is_deleted) AS reserved`,
-      [table.id, date, time, ignoredBookingRef || null, table.zone],
-    );
-    if (rows[0].reserved) return 'reserved';
+    const reservation = await client.reservations.findFirst({
+      where: {
+        table_id: table.id,
+        reservation_date: new Date(date),
+        reservation_time: asTime(time),
+        status: { in: ['confirmed', 'seated'] },
+        booking_ref: ignoredBookingRef ? { not: ignoredBookingRef } : undefined,
+      },
+      select: { id: true },
+    });
+    if (
+      reservation ||
+      (await client.event_requests.findFirst({
+        where: { ...eventSlot(date, time), venue: table.zone },
+        select: { id: true },
+      }))
+    )
+      return 'reserved';
     if (!table.isAvailable || table.isUnderMaintenance) return 'unavailable';
     return 'available';
   }
@@ -48,27 +67,41 @@ class TablesService {
       !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)
     )
       throw new BadRequestException('Provide a date (YYYY-MM-DD) and time (HH:mm).');
-    const { rows } = await this.database.query(
-      `
-      SELECT t.*, CASE
-        WHEN t.is_under_maintenance THEN 'maintenance'
-        WHEN r.status='seated' OR ($4::boolean AND EXISTS (
-          SELECT 1 FROM reservations active WHERE active.table_id=t.id
-          AND active.reservation_date=$1::date AND active.status='seated'
-        )) THEN 'occupied'
-        WHEN r.status='confirmed' OR EXISTS (
-          SELECT 1 FROM event_requests e WHERE e.venue=t.zone AND e.preferred_date=$1::date
-          AND e.preferred_time=$2::time AND e.status IN ('approved','confirmed') AND NOT e.is_deleted
-        ) THEN 'reserved'
-        WHEN NOT t.is_available THEN 'unavailable'
-        ELSE 'available' END AS status
-      FROM restaurant_tables t
-      LEFT JOIN reservations r ON r.table_id=t.id AND r.reservation_date=$1::date
-        AND r.reservation_time=$2::time AND r.status IN ('confirmed','seated')
-      WHERE $3::boolean OR NOT t.is_under_maintenance ORDER BY t.number`,
-      [date, time, admin, live],
+    // Read the floor and private events from the same point in time.
+    const [tables, events] = await this.database.$transaction(
+      [
+        this.database.restaurant_tables.findMany({
+          where: { is_under_maintenance: admin ? undefined : false },
+          orderBy: { number: 'asc' },
+          include: {
+            reservations: {
+              where: {
+                reservation_date: new Date(date),
+                OR: [
+                  { status: 'seated', reservation_time: live ? undefined : asTime(time) },
+                  { status: 'confirmed', reservation_time: asTime(time) },
+                ],
+              },
+              select: { status: true },
+            },
+          },
+        }),
+        this.database.event_requests.findMany({ where: eventSlot(date, time), select: { venue: true } }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
     );
-    const matches = partySize === undefined ? rows : rows.filter(row => row.status === 'available' && row.capacity >= partySize);
+    const venues = new Set(events.map((e) => e.venue));
+    const rows = tables.map((table) => {
+      let status = table.is_available ? 'available' : 'unavailable';
+      if (table.reservations.length || venues.has(table.zone)) status = 'reserved';
+      if (table.reservations.some((r) => r.status === 'seated')) status = 'occupied';
+      if (table.is_under_maintenance) status = 'maintenance';
+      return { ...table, status };
+    });
+    const matches =
+      partySize === undefined
+        ? rows
+        : rows.filter((row) => row.status === 'available' && row.capacity >= partySize);
     return matches.map((row) => {
       const table = mapTable(row);
       if (admin) return { ...table, status: row.status };
@@ -79,5 +112,5 @@ class TablesService {
 }
 
 Injectable()(TablesService);
-Reflect.defineMetadata('design:paramtypes', [PostgresService], TablesService);
+Reflect.defineMetadata('design:paramtypes', [PrismaService], TablesService);
 module.exports = { TablesService, mapTable };

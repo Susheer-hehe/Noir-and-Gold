@@ -1,14 +1,8 @@
 'use strict';
-const {
-  Injectable,
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-  ForbiddenException,
-} = require('@nestjs/common');
+const { Injectable, BadRequestException, ForbiddenException } = require('@nestjs/common');
 const { randomUUID } = require('node:crypto');
-const { PostgresService } = require('../database/postgres.service');
-const { one, list, save, member, record } = require('../database/records');
+const { PrismaService } = require('../database/prisma.service');
+const { one, list, member, record } = require('../database/records');
 
 class ReviewsService {
   constructor(db) {
@@ -16,11 +10,7 @@ class ReviewsService {
   }
 
   async submit(dto, user) {
-    const booking = await one(
-      this.db,
-      'SELECT status,user_id,guest_email FROM reservations WHERE booking_ref=$1',
-      [dto.bookingRef],
-    );
+    const booking = await one(this.db.reservations.findUnique({ where: { booking_ref: dto.bookingRef } }));
     if (
       booking.status !== 'completed' ||
       (booking.userId
@@ -44,51 +34,71 @@ class ReviewsService {
         ('body' in body && (typeof body.body !== 'string' || body.body.length > 2000)))
     )
       throw new BadRequestException('Invalid review changes.');
+    const OR = [];
+    if (user?.userId) OR.push({ author_id: user.userId });
+    if (ref) OR.push({ author_id: null, guest_email: { not: null }, booking_ref: ref });
     return one(
-      this.db,
-      `UPDATE reviews SET is_deleted=$4,is_approved=false,updated_at=now(),
-      rating=coalesce($5,rating),title=coalesce($6,title),body=coalesce($7,body)
-      WHERE id=$1 AND NOT is_deleted AND (author_id=$2 OR (author_id IS NULL AND guest_email IS NOT NULL AND booking_ref=$3))
-      AND ($4 OR created_at > now()-interval '7 days') RETURNING id,title,body,rating,is_deleted`,
-      [id, user?.userId, ref, remove, body.rating, body.title, body.body],
+      this.db.reviews
+        .updateManyAndReturn({
+          where: {
+            id,
+            is_deleted: false,
+            OR,
+            created_at: remove ? undefined : { gt: new Date(Date.now() - 7 * 86400000) },
+          },
+          data: { ...(remove ? {} : body), is_deleted: remove, is_approved: false, updated_at: new Date() },
+          select: { id: true, title: true, body: true, rating: true, is_deleted: true },
+        })
+        .then((rows) => rows[0]),
     );
   }
-
   async createReview(dto, requestUser) {
-    return this.db.transaction(async (db) => {
-      await one(db, 'SELECT id FROM reservations WHERE booking_ref=$1', [dto.bookingRef]);
+    return this.db.$transaction(async (db) => {
+      await one(db.reservations.findUnique({ where: { booking_ref: dto.bookingRef } }));
       const user = await member(db, requestUser);
       if (!user && (!dto.guestName || !dto.guestEmail))
         throw new BadRequestException('Provide guestName and guestEmail.');
-      const result = await db.query(
-        `INSERT INTO reviews(id,booking_ref,author_id,guest_name,guest_email,rating,title,body)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING *`,
-        [
-          randomUUID(),
-          dto.bookingRef,
-          user?.id,
-          user?.fullName ?? dto.guestName,
-          user?.email ?? dto.guestEmail,
-          dto.rating,
-          dto.title || '',
-          dto.body || '',
+      const result = await db.reviews.createManyAndReturn({
+        data: [
+          {
+            id: randomUUID(),
+            booking_ref: dto.bookingRef,
+            author_id: user?.id,
+            guest_name: user?.fullName ?? dto.guestName,
+            guest_email: user?.email ?? dto.guestEmail,
+            rating: dto.rating,
+            title: dto.title || '',
+            body: dto.body || '',
+          },
         ],
-      );
-      if (!result.rows.length) throw new BadRequestException('This booking has already been reviewed.');
+        skipDuplicates: true,
+      });
+      if (!result.length) throw new BadRequestException('This booking has already been reviewed.');
       return {
-        ...record(result.rows[0]),
+        ...record(result[0]),
         message: 'Thank you for your review. It will be visible once approved by our team.',
       };
     });
   }
   getApprovedReviews() {
     return list(
-      this.db,
-      `SELECT id,guest_name,rating,title,body,is_approved,created_at,updated_at
-      FROM reviews WHERE is_approved AND NOT is_deleted ORDER BY created_at DESC`,
+      this.db.reviews.findMany({
+        where: { is_approved: true, is_deleted: false },
+        select: {
+          id: true,
+          guest_name: true,
+          rating: true,
+          title: true,
+          body: true,
+          is_approved: true,
+          created_at: true,
+          updated_at: true,
+        },
+        orderBy: { created_at: 'desc' },
+      }),
     );
   }
 }
 Injectable()(ReviewsService);
-Reflect.defineMetadata('design:paramtypes', [PostgresService], ReviewsService);
+Reflect.defineMetadata('design:paramtypes', [PrismaService], ReviewsService);
 module.exports = { ReviewsService };
