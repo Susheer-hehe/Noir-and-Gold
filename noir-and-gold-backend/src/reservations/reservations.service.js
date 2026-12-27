@@ -6,15 +6,7 @@ const { RESERVATION_STATUS } = require('../common/constants');
 const { PrismaService } = require('../database/prisma.service');
 const { TablesService, mapTable } = require('../tables/tables.service');
 
-const restaurantClock = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Karachi',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
+const { restaurantNow } = require('../common/restaurant-clock');
 const mapReservation = (r) => ({
   id: r.id,
   bookingRef: r.booking_ref,
@@ -46,8 +38,7 @@ class ReservationsService {
   }
 
   _assertFuture(date, time, allowCurrent) {
-    const now = Object.fromEntries(restaurantClock.formatToParts().map(({ type, value }) => [type, value]));
-    const current = `${now.year}-${now.month}-${now.day}T${now.hour}:${now.minute}`;
+    const current = restaurantNow();
     const slot = `${date}T${time}`;
     if (slot < current || (!allowCurrent && slot === current))
       throw new BadRequestException('The reservation date and time must be in the future.');

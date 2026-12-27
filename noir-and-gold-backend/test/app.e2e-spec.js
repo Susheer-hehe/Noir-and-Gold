@@ -421,6 +421,25 @@ expect(Number(result.amount)).toBe(1200);
       }
     });
 
+    it('rejects past reservations, event requests, and event approvals', async () => {
+      const token = await registerMember('past-bookings@example.com');
+      const pastDate = '2020-01-01';
+      const futureDate = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10);
+      await api.post('/api/reservations').auth(token, bearer)
+        .send({ tableId: 'table-1', date: pastDate, time, partySize: 2 }).expect(400);
+      await api.post('/api/events').auth(token, bearer)
+        .send({ venue, date: pastDate, guestCount: 8 }).expect(400);
+      const { body: event } = await api.post('/api/events').auth(token, bearer)
+        .send({ venue, date: futureDate, time, guestCount: 8 }).expect(201);
+      await api.patch('/api/events/' + event.id).auth(token, bearer).send({ date: pastDate }).expect(400);
+      await app.get(PrismaService).event_requests.update({
+        where: { id: event.id },
+        data: { preferred_date: new Date(pastDate) },
+      });
+      await api.patch('/api/admin/events/' + event.id + '/status').auth(adminToken, bearer)
+        .send({ status: 'approved' }).expect(400);
+    });
+
     it('accepts a date-only request and requires a time to hold a slot', async () => {
       const token = await registerMember('date-only@example.com');
       const {body:event} = await api.post('/api/events').auth(token,bearer)
@@ -490,6 +509,21 @@ expect(Number(result.amount)).toBe(1200);
       await api.delete(eventRoute).auth(adminToken, bearer).expect(403);
       await api.delete(eventRoute).auth(memberToken, bearer).expect(200);
       await api.post('/api/reservations').auth(memberToken, bearer).send(booking).expect(201);
+    });
+
+    it('releases a future confirmed table reservation when its member deletes their account', async () => {
+      const memberToken = await registerMember('team-delete-booking@example.com');
+      const nextMemberToken = await registerMember('team-rebook@example.com');
+      const date = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+      const { body: tables } = await api.get('/api/tables').query({ date, time }).expect(200);
+      const table = tables.find((entry) => entry.status === 'available' && entry.capacity >= 2);
+      const booking = { tableId: table.id, date, time, partySize: 2 };
+      const book = (token) => api.post('/api/reservations').auth(token, bearer).send(booking);
+
+      await book(memberToken).expect(201);
+      await book(nextMemberToken).expect(409);
+      await api.delete('/api/users/profile').auth(memberToken, bearer).expect(200);
+      await book(nextMemberToken).expect(201);
     });
 
     it('clears a deleted member’s contact details from private events', async () => {

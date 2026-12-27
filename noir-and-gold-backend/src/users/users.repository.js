@@ -88,6 +88,13 @@ class UsersRepository {
           dietary_preference: null,
         };
       await client.reservations.updateMany({ where, data: { ...data, special_requests: '' } });
+      await client.$executeRaw`
+        UPDATE reservations
+        SET status = 'cancelled', updated_at = now()
+        WHERE user_id = ${id}
+          AND status = 'confirmed'
+          AND reservation_date + reservation_time > (now() AT TIME ZONE 'Asia/Karachi')
+      `;
       await client.orders.updateMany({ where, data });
       await client.event_requests.updateMany({
         where,
