@@ -179,6 +179,9 @@ class EventsService {
       );
       return { event, changed };
     });
+    if (management && changed) {
+      return { ...event, emailStatus: await this.mail.sendEventStatus(event) };
+    }
     if (changed && event.contactEmail) {
       if (cancel) this.mail.sendEventCancellation(event);
       else this.mail.sendEventStatus?.(event);

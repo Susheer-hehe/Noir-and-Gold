@@ -19,9 +19,11 @@ module.exports = () => ({
     secretKey: process.env.STRIPE_SECRET_KEY || null,
     webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || null,
   },
-  sendgrid: {
-    apiKey: process.env.SENDGRID_API_KEY || null,
-    fromEmail: process.env.SENDGRID_FROM_EMAIL || null,
+  emailjs: {
+    service_id: process.env.EMAILJS_SERVICE_ID?.trim(),
+    template_id: process.env.EMAILJS_TEMPLATE_ID?.trim(),
+    user_id: process.env.EMAILJS_PUBLIC_KEY?.trim(),
+    accessToken: process.env.EMAILJS_PRIVATE_KEY?.trim(),
   },
   frontend: {
     url: process.env.FRONTEND_URL || 'http://localhost:5173',

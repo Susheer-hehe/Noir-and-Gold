@@ -106,7 +106,7 @@ async function fulfill(service, db, row, refund) {
     if (Math.round((await create(true)) * 100) !== row.cents) throw new BadRequestException('Price changed.');
     const result = await create(false);
     await update('paid', booking ? result.bookingRef : result.id);
-    return booking ? { booking: result } : {};
+    return booking ? { booking: { ...result, depositPaid: row.cents / 100 } } : { order: result };
   } catch (error) {
     if (![400, 404, 409].includes(error.getStatus?.())) throw error;
     await db.$executeRaw`ROLLBACK TO SAVEPOINT fulfillment`;

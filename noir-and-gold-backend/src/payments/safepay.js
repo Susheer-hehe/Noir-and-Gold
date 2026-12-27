@@ -160,7 +160,8 @@ class Safepay {
       }
       return { row: event, status };
     });
-    if (receipt?.booking) await service.mail.sendReservationConfirmation?.(receipt.booking);
+    if (receipt?.booking) void service.mail.sendReservationConfirmation?.(receipt.booking);
+    if (receipt?.order) void service.mail.sendOrderConfirmation(receipt.order);
     if (receipt?.row) service.mail.sendReceipt(receipt.row, receipt.status);
   }
 }

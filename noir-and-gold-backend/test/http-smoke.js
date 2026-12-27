@@ -22,11 +22,17 @@ async function main() {
       SEED_DEMO_USERS: 'false',
       SAFEPAY_ENVIRONMENT: '',
       STRIPE_SECRET_KEY: '',
-      SENDGRID_API_KEY: '',
+      EMAILJS_PRIVATE_KEY: '',
       JWT_SECRET: randomBytes(32).toString('hex'),
     });
     const { bootstrap } = require('../src/main');
     app = await bootstrap(0, '127.0.0.1');
+    const notifications = [];
+    const mail = app.get(require('../src/mail/mail.service').MailService);
+    mail._send = (message) => {
+      notifications.push(message);
+      return 'accepted';
+    };
     const base = (await app.getUrl()) + '/api/';
     let token, admin;
     const checked = new Set();
@@ -175,6 +181,33 @@ async function main() {
     const draft = await post('reservations', slot);
     const competitor = await post('reservations', slot);
     const basket = await post('orders', {items:[{menuItemId,quantity:2}]});
+    const simulate = 'payments/test-checkout';
+    const adminPost = (path, body) => call('POST', path, body, admin);
+    await call('POST', simulate, draft, null, 401);
+    await call('POST', simulate, draft, token, 403);
+    await call('POST', simulate, draft, admin, 404);
+    const tableTest = await adminPost('reservations', slot);
+    const mealTest = await adminPost('orders', {items:[{menuItemId,quantity:2}]});
+    process.env.NODE_ENV = 'production';
+    await call('POST', simulate, tableTest, admin, 403);
+    process.env.NODE_ENV = 'test';
+    const mailCount = notifications.length;
+    const history = await get('users/bookings', admin);
+    for (const input of [tableTest, mealTest]) {
+      const choice = await adminPost('payments/create-intent', {...input,offerTest:true});
+      assert.equal(choice.mode, 'admin-choice');
+      const result = await adminPost(simulate, input);
+      assert.equal(result.status, 'simulated');
+      assert.equal(result.emailStatus, 'accepted');
+      assert.equal(notifications.at(-1).to, process.env.ADMIN_EMAIL);
+      assert.ok(notifications.at(-1).subject.includes(result.reference));
+      assert.equal(result.amount, input.amount);
+      assert.match(result.reference, /^TEST-/);
+      assert.equal((await adminPost('payments/create-intent', {...input,statusOnly:true})).status,'pending');
+    }
+    assert.deepEqual(await get('users/bookings', admin), history);
+    assert.equal(notifications.length, mailCount + 2);
+    assert.equal(intents.size, 0);
     const before = await get('users/bookings');
     assert.equal(before.orders.length,1);
     assert.equal(before.reservations.some(r=>r.time===slot.time),false);
@@ -201,7 +234,24 @@ async function main() {
       return {tracker:trackers.get(path.split('/').pop())};
     };
     const event2 = await post('events',{venue:'Skyline Terrace',date,time:'21:30',guestCount:10});
-    await patch('admin/events/'+event2.id+'/status',{status:'approved'});
+    const own = await adminPost('events',{venue:'Skyline Terrace',date,time:'22:30',guestCount:10});
+    await call('POST', simulate, {eventId:own.id}, admin, 409);
+    await patch('admin/events/'+own.id+'/status',{status:'approved'});
+    const testDeposit = await adminPost(simulate, {eventId:own.id});
+    assert.equal(testDeposit.status, 'simulated');
+    assert.equal(notifications.at(-1).subject, '[TEST] Event deposit · ' + testDeposit.reference);
+    assert.equal((await get('events/'+own.id,admin)).paymentStatus,'pending');
+    assert.equal(await payments.db.payments.count({where:{event_id:own.id}}),0);
+    const approval = await patch('admin/events/'+event2.id+'/status',{status:'approved'});
+    assert.equal(approval.emailStatus, 'accepted');
+    const automatic = notifications.filter(m => m.subject === 'Private event approved' && m.body.includes(event2.eventRef));
+    assert.equal(automatic.length, 1);
+    assert.equal(automatic[0].to, 'member@example.com');
+    const resend = 'admin/events/'+event2.id+'/resend-approval';
+    await call('POST', resend, undefined, token, 403);
+    assert.equal((await post(resend)).emailStatus, 'accepted');
+    assert.equal(notifications.at(-1).subject, 'Private event approved');
+    assert.equal(notifications.at(-1).to, 'member@example.com');
     const dinner = await post('reservations',{...booking,time:'21:00'});
     const meal = await post('orders',{items:[{menuItemId,quantity:2}]});
     for (const input of [{checkoutId:dinner.checkoutId},{checkoutId:meal.checkoutId},{eventId:event2.id}]) {
@@ -233,8 +283,15 @@ async function main() {
     console.log('Safepay sandbox simulation passed.');
     await del('users/profile');
     await call('GET', 'auth/me', undefined, token, 401);
-    assert.equal(checked.size, 58);
-    console.log('Passed 58 HTTP routes and 401, 403, 409 checks.');
+    assert.equal(notifications.filter(m => m.subject === 'Welcome to Noir & Gold').length, 1);
+    assert.equal(notifications.filter(m => m.subject === 'Order confirmed - Noir & Gold').length, 2);
+    const paidBookings = notifications.filter(m =>
+      m.subject.includes('Table Reservation Confirmed') && m.body.includes('Deposit paid: USD'));
+    assert.equal(paidBookings.length, 2);
+    assert.equal(new Set(paidBookings.map(m => m.subject)).size, 2);
+    assert.equal(notifications.filter(m => m.subject === 'Event confirmed - deposit paid').length, 1);
+    assert.equal(checked.size, 60);
+    console.log('Passed 60 HTTP routes and 401, 403, 409 checks.');
   } finally {
     await app?.close();
     await db.$executeRawUnsafe('DROP SCHEMA ' + schema + ' CASCADE');

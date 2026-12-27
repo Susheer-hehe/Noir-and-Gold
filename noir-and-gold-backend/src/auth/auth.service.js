@@ -15,10 +15,12 @@ const bcrypt = require('bcrypt');
 const { UsersService } = require('../users/users.service');
 const { ROLES } = require('../common/constants');
 
+const { MailService } = require('../mail/mail.service');
 const BCRYPT_ROUNDS = 12;
 
 class AuthService {
-  constructor(usersService, jwtService) {
+  constructor(usersService, jwtService, mail) {
+    this.mail = mail;
     this.usersService = usersService;
     this.jwtService = jwtService;
   }
@@ -46,6 +48,7 @@ class AuthService {
     });
 
     const accessToken = this.signToken(user.id, user.role);
+    void this.mail.sendWelcome(user);
 
     return {
       accessToken,
@@ -99,6 +102,6 @@ class AuthService {
 }
 
 Injectable()(AuthService);
-Reflect.defineMetadata('design:paramtypes', [UsersService, JwtService], AuthService);
+Reflect.defineMetadata('design:paramtypes', [UsersService, JwtService, MailService], AuthService);
 
 module.exports = { AuthService };

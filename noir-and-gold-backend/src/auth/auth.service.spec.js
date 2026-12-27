@@ -27,7 +27,7 @@ describe('AuthService', () => {
     const repo = new UsersRepository(store);
     usersService = new UsersService(repo, store);
     jwtService = new JwtService({ secret: 'test-jwt-secret', signOptions: { expiresIn: '1h' } });
-    authService = new AuthService(usersService, jwtService);
+    authService = new AuthService(usersService, jwtService, { sendWelcome: jest.fn() });
   });
 
   it('registers a new member, hashes password, and returns JWT', async () => {

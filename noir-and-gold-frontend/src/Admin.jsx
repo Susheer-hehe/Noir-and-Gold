@@ -130,6 +130,12 @@ export function Admin() {
     edit(null);
     refresh();
   }
+  function showDelivery(result, prefix = "") {
+    const accepted = result?.emailStatus === "accepted";
+    notify(prefix + (accepted ? "Email accepted by EmailJS." :
+      "Email unconfirmed. " + (result?.emailStatus || "Restart the backend.")),
+      accepted ? "success" : "error");
+  }
   function record(r) {
     const path = base + "/" + id(kind === "reservations" ? r.bookingRef : r.id);
     const title =
@@ -144,8 +150,9 @@ export function Admin() {
         key={name}
         run={async () => {
           if (await confirmAction(name + " for " + title + "?")) {
-            await api(path + tail, "PATCH", body);
-            notify(
+            const result = await api(path + tail, "PATCH", body);
+            if (kind === "events") showDelivery(result, title + " — " + label(body.status) + ". ");
+            else notify(
               title +
                 " - " +
                 (body.status ? label(body.status) : name + " successful") +
@@ -183,6 +190,15 @@ export function Admin() {
             change(r.isApproved ? "Hide" : "Approve", "", {
               isApproved: !r.isApproved,
             })}
+          {kind === "events" && r.status === "approved" && r.contactEmail && (
+            <Action run={async () => {
+              if (await confirmAction("Resend approval to " + r.contactEmail + "?")) {
+                showDelivery(await api(path + "/resend-approval", "POST"));
+              }
+            }}>
+              Resend approval email
+            </Action>
+          )}
           {states(kind, r).map((status) =>
             change(
               status === "approved"

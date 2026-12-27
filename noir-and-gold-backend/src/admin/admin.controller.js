@@ -190,6 +190,9 @@ class AdminController {
   updateEventStatus(id, body) {
     return this.adminService.updateEventStatus(id, body?.status);
   }
+  resendEventApproval(id) {
+    return this.adminService.resendEventApproval(id);
+  }
 }
 
 // Apply class-level controller prefix
@@ -367,6 +370,9 @@ applyGuards(p, 'updateEventStatus');
 Patch('events/:id/status')(p, 'updateEventStatus', Object.getOwnPropertyDescriptor(p, 'updateEventStatus'));
 Param('id')(p, 'updateEventStatus', 0);
 Body()(p, 'updateEventStatus', 1);
+applyGuards(p, 'resendEventApproval');
+Post('events/:id/resend-approval')(p, 'resendEventApproval', Object.getOwnPropertyDescriptor(p, 'resendEventApproval'));
+Param('id')(p, 'resendEventApproval', 0);
 
 class CatalogImagesController {
   constructor(adminService) {

@@ -341,6 +341,11 @@ ORDER BY ${Prisma.raw(column)} ${Prisma.raw(direction)},reservation_time ${Prism
   updateEventStatus(id, status) {
     return this.events.updateStatus(id, status);
   }
+  async resendEventApproval(id) {
+    const event = await this.events.findOne(id, { role: 'admin' });
+    if (event.status !== 'approved') throw new ConflictException('This event is no longer awaiting a deposit.');
+    return { emailStatus: await this.mail.sendEventStatus(event) };
+  }
   async getDashboardSummary() {
     return one(
       this.db.$queryRaw`SELECT json_build_object(
