@@ -11,6 +11,15 @@ const { PrismaService } = require('../database/prisma.service');
 const { one, list, asTime, member } = require('../database/records');
 const { MailService } = require('../mail/mail.service');
 const { randomBytes } = require('node:crypto');
+const { restaurantNow } = require('../common/restaurant-clock');
+
+function assertUpcomingEvent(date, time) {
+  const now = restaurantNow();
+  if (date < now.slice(0, 10) || (time && `${date}T${time}` <= now)) {
+    throw new BadRequestException('The event date and time must be in the future.');
+  }
+}
+
 function shape({ preferredDate, preferredTime, cateringNotes, paymentStatus, ...row }) {
   return {
     ...row,
@@ -35,6 +44,7 @@ class EventsService {
   }
 
   async create(data, user) {
+    assertUpcomingEvent(data.date, data.time);
     const event = await this.db.$transaction(async (db) => {
       const owner = await member(db, user);
       const name = owner?.fullName || data.guestName || data.contactName;
@@ -122,6 +132,9 @@ class EventsService {
         changes.status === 'confirmed' && old.status !== 'confirmed'
           ? 'approved'
           : (changes.status ?? old.status);
+      if (!cancel && (!management || status === 'approved' || status === 'confirmed')) {
+        assertUpcomingEvent(date, time);
+      }
       if (['approved', 'confirmed'].includes(status)) {
         if (!time) throw new BadRequestException('Set a time before approving the event.');
         await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${JSON.stringify([venue, date, time])}))`;
