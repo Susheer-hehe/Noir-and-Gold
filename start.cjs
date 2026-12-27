@@ -5,6 +5,12 @@ const { execFile, execFileSync, spawnSync } = require('node:child_process');
 // Nest loads .env and locates migrations relative to the backend folder.
 process.chdir(path.join(__dirname, 'noir-and-gold-backend'));
 if (fs.existsSync('.env')) process.loadEnvFile('.env');
+const portArg = process.argv.slice(2).find(arg => arg.startsWith('--port='));
+if (portArg) {
+  const port = Number(portArg.slice(7));
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid port.');
+  process.env.PORT = String(port);
+}
 
 async function startLocalDatabase() {
   const ctl = path.resolve('.local-pg/node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe');
@@ -31,6 +37,15 @@ async function startLocalDatabase() {
     { stdio: 'ignore', windowsHide: true });
 }
 
+function backendChanged(startedAt) {
+  if (!Number.isFinite(startedAt)) return true;
+  const files = fs.readdirSync('src', { recursive: true })
+    .filter(file => file.endsWith('.js') && !file.endsWith('.spec.js'))
+    .map(file => path.join('src', file));
+  files.push('.env', 'package.json');
+  return files.some(file => fs.existsSync(file) && fs.statSync(file).mtimeMs > startedAt);
+}
+
 async function start() {
   if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL in noir-and-gold-backend/.env.');
   const port = Number(process.env.PORT) || 3000;
@@ -38,6 +53,12 @@ async function start() {
   const existing = await fetch(url + '/api/health', {signal: AbortSignal.timeout(2000)})
     .then(r => r.json()).catch(() => null);
   if (existing?.data?.application === 'NOIR & GOLD API') {
+    if (backendChanged(existing.data.startedAt)) {
+      throw new Error(
+        'An older Noir & Gold backend is still running on port ' + port +
+        '. Stop it with Ctrl+C in its original terminal, then run npm start again.',
+      );
+    }
     openApp(url);
     return;
   }

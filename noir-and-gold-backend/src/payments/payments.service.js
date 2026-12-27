@@ -214,7 +214,8 @@ class PaymentsService {
       }
       return { row, status };
     });
-    if (receipt?.booking) await this.mail.sendReservationConfirmation?.(receipt.booking);
+    if (receipt?.booking) void this.mail.sendReservationConfirmation?.(receipt.booking);
+    if (receipt?.order) void this.mail.sendOrderConfirmation(receipt.order);
     if (receipt?.row) this.mail.sendReceipt(receipt.row, receipt.status);
     return { received: true };
   }

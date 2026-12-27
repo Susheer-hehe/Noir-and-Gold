@@ -16,6 +16,7 @@ class AuthModule {}
 Module({
   imports: [
     UsersModule,
+    require('../mail/mail.module').MailModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports:    [ConfigModule],

@@ -42,6 +42,23 @@ export default function Checkout({ reference }) {
   const [phase, setPhase] = useState("loading");
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
+  const [simulation, setSimulation] = useState(null);
+  async function simulate() {
+    setError("");
+    setPhase("testing");
+    try {
+      const result = await api(
+        "payments/test-checkout",
+        "POST",
+        checkoutId ? { checkoutId } : { eventId },
+      );
+      setSimulation(result);
+      setPhase("simulated");
+    } catch (err) {
+      setError(err.message);
+      setPhase("choice");
+    }
+  }
 
   useEffect(() => {
     let active = true,
@@ -50,9 +67,10 @@ export default function Checkout({ reference }) {
       const intent = await api(
         "payments/create-intent",
         "POST",
-        checkoutId ? { checkoutId } : { eventId },
+        { ...(checkoutId ? { checkoutId } : { eventId }), offerTest: attempt === 0 },
       );
       if (!active) return;
+      if (intent.mode === "admin-choice") return setPhase("choice");
       if (intent.status === "paid") return finish(intent);
       if (intent.status === "processing") return setPhase("checking");
       if (intent.status?.startsWith("refund")) return setPhase(intent.status);
@@ -174,7 +192,7 @@ export default function Checkout({ reference }) {
           {order ? "FOOD ORDER" : table ? "TABLE DEPOSIT" : "EVENT DEPOSIT"}
         </small>
         <h2>
-          {phase === "paid"
+          {simulation ? "Test checkout complete" : phase === "paid"
             ? order
               ? "Order confirmed"
               : table
@@ -186,6 +204,30 @@ export default function Checkout({ reference }) {
                 ? "Pay with Stripe"
                 : "Secure checkout"}
         </h2>
+        {["choice", "testing"].includes(phase) && (
+          <>
+            <p>Admin test · We’ll email a test receipt to your admin account. No charge or change to bookings.</p>
+            <button className="gold" disabled={phase === "testing"} onClick={simulate}>
+              {phase === "testing" ? "Testing checkout…" : "Skip payment (test)"}
+            </button>
+            <button disabled={phase === "testing"} onClick={() => {
+              setError("");
+              setPhase("loading");
+              retry(n => n + 1);
+            }}>Continue to payment</button>
+          </>
+        )}
+        {simulation && (
+          <div role="status">
+            <p>{simulation.reference} · {money(simulation.amount)} USD simulated</p>
+            <p style={{ overflowWrap: "anywhere" }}>
+              {simulation.emailStatus === "accepted"
+                ? "EmailJS accepted the test receipt for " + simulation.recipient
+                : "Test email unconfirmed. " + simulation.emailStatus}
+            </p>
+            <p>No charge made. {order ? "Your cart is unchanged and no order was placed." : table ? "The table was not reserved." : "The deposit is still pending."}</p>
+          </div>
+        )}
         {payment && (
           <p>
             {payment.eventRef || (order ? "Order total" : "20% deposit")}{" "}
@@ -265,7 +307,7 @@ export default function Checkout({ reference }) {
           </button>
         )}
         <button
-          disabled={phase === "submitting"}
+          disabled={phase === "submitting" || phase === "testing"}
           onClick={() =>
             go(
               phase === "paid" && checkoutId

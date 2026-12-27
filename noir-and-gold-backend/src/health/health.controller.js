@@ -5,6 +5,7 @@
  * No authentication required.
  */
 const { Controller, Get } = require('@nestjs/common');
+const startedAt = Date.now() - Math.floor(process.uptime() * 1000);
 
 class HealthController {
   getHealth() {
@@ -12,6 +13,7 @@ class HealthController {
       status: 'ok',
       application: 'NOIR & GOLD API',
       version: '1.0.0',
+      startedAt,
     };
   }
 }

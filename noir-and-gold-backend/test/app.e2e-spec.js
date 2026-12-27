@@ -42,6 +42,9 @@ describe('NOIR & GOLD API (e2e)', () => {
         sendReviewInvite: MailService.prototype.sendReviewInvite,
         _send: jest.fn(),
         sendEventConfirmation: jest.fn(),
+        sendEventStatus: jest.fn().mockResolvedValue('accepted'),
+        sendWelcome: jest.fn(),
+        sendOrderConfirmation: jest.fn(),
         sendReceipt: jest.fn(),
         sendEventCancellation: jest.fn(),
       })

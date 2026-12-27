@@ -3,6 +3,10 @@
 const { Controller, Get, Res, Post, Body, UseGuards } = require('@nestjs/common');
 const { OptionalJwtAuthGuard } = require('../common/guards/optional-jwt-auth.guard');
 const { PaymentsService } = require('./payments.service');
+const { JwtAuthGuard } = require('../common/guards/jwt-auth.guard');
+const { RolesGuard } = require('../common/guards/roles.guard');
+const { Roles } = require('../common/decorators/roles.decorator');
+const { canSimulate, simulate } = require('./simulate');
 
 class PaymentsController {
   constructor(paymentsService) {
@@ -10,10 +14,15 @@ class PaymentsController {
   }
 
   async createIntent(body, req) {
+    if (body?.offerTest === true && canSimulate(req, this.paymentsService))
+      return { mode: 'admin-choice' };
     if (body?.checkoutId)
       return this.paymentsService.checkout(body.checkoutId, req.user, body.statusOnly === true);
     if (!body?.eventId && !body?.eventRef) throw new BadRequestException('Event required.');
     return this.paymentsService.createIntent(body, req.user);
+  }
+  testCheckout(body, req) {
+    return simulate(this.paymentsService, req, body);
   }
   async safepayCheck(body, req) {
     const gateway = this.paymentsService.safepay;
@@ -62,6 +71,13 @@ Body()(PaymentsController.prototype, 'createIntent', 0);
 
 const { Req, HttpCode, BadRequestException } = require('@nestjs/common');
 const p = PaymentsController.prototype;
+const testCheckout = Object.getOwnPropertyDescriptor(p, 'testCheckout');
+Post('test-checkout')(p, 'testCheckout', testCheckout);
+UseGuards(JwtAuthGuard, RolesGuard)(p, 'testCheckout', testCheckout);
+Roles('admin')(p, 'testCheckout', testCheckout);
+HttpCode(200)(p, 'testCheckout', testCheckout);
+Body()(p, 'testCheckout', 0);
+Req()(p, 'testCheckout', 1);
 Req()(p, 'createIntent', 1);
 HttpCode(200)(p, 'createIntent', Object.getOwnPropertyDescriptor(p, 'createIntent'));
 const handler = Object.getOwnPropertyDescriptor(p, 'webhook');
