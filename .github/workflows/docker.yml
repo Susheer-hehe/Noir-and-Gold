@@ -12,7 +12,7 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     env:
-      IMAGE: ghcr.io/susheer-hehe/noir-and-gold
+      IMAGE: ghcr.io/susheer-hehe/noir-and-gold-webapp
     services:
       postgres:
         image: postgres:17
@@ -34,6 +34,7 @@ jobs:
           curl -fsS --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:3000/api/health | grep -q '"status":"ok"'
           curl -fsS http://127.0.0.1:3000/ | grep -qi '<html'
       - name: Publish tested image
+        id: publish
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -42,3 +43,12 @@ jobs:
           docker push "$IMAGE:$GITHUB_SHA"
           docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:latest"
           docker push "$IMAGE:latest"
+      - name: Export tested Docker image if registry publishing fails
+        if: failure() && steps.publish.outcome == 'failure'
+        run: docker save "$IMAGE:$GITHUB_SHA" | gzip > noir-and-gold.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.publish.outcome == 'failure'
+        with:
+          name: noir-and-gold-docker
+          path: noir-and-gold.tar.gz
+          retention-days: 3
