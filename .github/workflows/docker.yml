@@ -1,0 +1,44 @@
+name: Build and publish Docker image
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/susheer-hehe/noir-and-gold
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$IMAGE:$GITHUB_SHA" .
+      - name: Test the website and API against temporary PostgreSQL
+        run: |
+          docker run -d --name noir --network host \
+            -e DATABASE_URL=postgresql://postgres:ci-only@127.0.0.1:5432/postgres \
+            -e JWT_SECRET="$(openssl rand -hex 32)" "$IMAGE:$GITHUB_SHA"
+          trap 'docker logs noir; docker rm -f noir' EXIT
+          curl -fsS --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:3000/api/health | grep -q '"status":"ok"'
+          curl -fsS http://127.0.0.1:3000/ | grep -qi '<html'
+      - name: Publish tested image
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:latest"
+          docker push "$IMAGE:latest"

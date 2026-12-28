@@ -13,6 +13,7 @@ module.exports = () => ({
   database: {
     url: process.env.DATABASE_URL || null,
     ssl: process.env.DATABASE_SSL === 'true',
+    ca: process.env.DATABASE_SSL_CA?.replace(/\\n/g, '\n'),
   },
   stripe: {
     publishableKey: process.env.STRIPE_PUBLISHABLE_KEY || null,

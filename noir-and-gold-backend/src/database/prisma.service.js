@@ -17,7 +17,7 @@ class PrismaService extends PrismaClient {
       {
         connectionString,
         options: '-c search_path=' + schema,
-        ssl: config.get('database.ssl') ? { rejectUnauthorized: true } : false,
+        ssl: config.get('database.ssl') ? { rejectUnauthorized: true, ca: config.get('database.ca') } : false,
         max: 10,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 5000,
