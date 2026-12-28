@@ -1,0 +1,33 @@
+services:
+  app:
+    image: ghcr.io/susheer-hehe/noir-and-gold-webapp:latest
+    ports:
+      - "127.0.0.1:3002:3000"
+    environment:
+      DATABASE_URL: postgresql://postgres:localdemo@db:5432/noir
+      FRONTEND_URL: http://localhost:3002
+    # Generate a fresh signing key each time this local demo starts.
+    command:
+      - sh
+      - -ec
+      - |
+        export JWT_SECRET="$$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+        exec node dist/main.js
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: noir
+      POSTGRES_PASSWORD: localdemo
+    volumes:
+      - demo-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d noir"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  demo-data:
